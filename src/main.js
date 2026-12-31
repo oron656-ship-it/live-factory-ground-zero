@@ -3,10 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 function requestUpdateRollback(reason){
-  if(!('serviceWorker' in navigator)||sessionStorage.getItem('lf-update-rollback-attempted')==='1')return;
+  try{
+    if(!('serviceWorker' in navigator)||sessionStorage.getItem('lf-update-activation-pending')!=='1'||sessionStorage.getItem('lf-update-rollback-attempted')==='1')return;
+  }catch{return;}
   const controller=navigator.serviceWorker.controller;
   if(!controller)return;
-  sessionStorage.setItem('lf-update-rollback-attempted','1');
+  try{sessionStorage.setItem('lf-update-rollback-attempted','1');}catch{return;}
   const channel=new MessageChannel();
   channel.port1.onmessage=()=>location.reload();
   controller.postMessage({type:'ROLLBACK',reason:String(reason||'runtime-error')},[channel.port2]);
@@ -135,8 +137,18 @@ $('applyUpdateBtn').addEventListener('click',()=>{
     alert('השמירה נכשלה. העדכון לא הופעל כדי להגן על העבודה שלך.');
     return;
   }
+  try{sessionStorage.setItem('lf-update-activation-pending','1');}
+  catch{
+    $('applyUpdateBtn').disabled=false;
+    $('applyUpdateBtn').textContent='סיימתי – אפשר לעדכן';
+    alert('לא ניתן להפעיל עדכון בבטחה כי אחסון ההפעלה הזמני אינו זמין. העדכון לא הופעל.');
+    return;
+  }
   updateRegistration.waiting.postMessage({type:'SKIP_WAITING'});
 });
 initializeUpdates();
-window.__LF_APP_READY__=true;
-window.dispatchEvent(new Event('lf-app-ready'));
+setTimeout(()=>{
+  window.__LF_APP_READY__=true;
+  try{sessionStorage.removeItem('lf-update-activation-pending');sessionStorage.removeItem('lf-update-rollback-attempted');}catch{}
+  window.dispatchEvent(new Event('lf-app-ready'));
+},5000);
