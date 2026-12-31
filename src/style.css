@@ -20,3 +20,7 @@
 .update-notice button{flex-shrink:0;background:#23745f;border-color:#4aa88b;font-weight:700}
 .update-notice button:disabled{opacity:.7}
 @media(max-width:760px){.update-notice{align-items:stretch;flex-direction:column}.update-notice button{width:100%;min-height:42px}}
+
+.app-shell:has(.update-notice:not([hidden])) .layout{height:calc(100dvh - 146px)}
+@media(max-width:760px){.app-shell:has(.update-notice:not([hidden])) .layout{height:calc(100dvh - 152px)}}
+.app-shell.is-rotated:has(.update-notice:not([hidden])) .layout{height:calc(100% - 152px)}
