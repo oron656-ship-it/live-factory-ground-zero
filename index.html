@@ -43,6 +43,8 @@
     updateButton.addEventListener('click',function(){
       if(!registration||!registration.waiting)return;
       updateButton.disabled=true;updateButton.textContent='מפעיל עדכון…';
+      try{sessionStorage.setItem('lf-update-activation-pending','1');}
+      catch{show('לא ניתן להפעיל עדכון בבטחה כי אחסון ההפעלה הזמני אינו זמין. לא בוצע שינוי.');updateButton.disabled=false;return;}
       registration.waiting.postMessage({type:'SKIP_WAITING'});
     });
     retryButton.addEventListener('click',checkForUpdate);
@@ -71,6 +73,23 @@
     reg.addEventListener('updatefound',inspect);
     inspect();
   }
+  function rollbackAfterFailedUpdate(){
+    try{
+      if(sessionStorage.getItem('lf-update-activation-pending')!=='1'||sessionStorage.getItem('lf-update-rollback-attempted')==='1')return false;
+      var controller=navigator.serviceWorker&&navigator.serviceWorker.controller;
+      if(!controller)return false;
+      sessionStorage.setItem('lf-update-rollback-attempted','1');
+      show('העדכון האחרון לא השלים את הפעלת האפליקציה. מנסה לחזור לגרסה התקינה הקודמת…');
+      var channel=new MessageChannel();
+      channel.port1.onmessage=function(){location.reload();};
+      controller.postMessage({type:'ROLLBACK',reason:'approved-update-startup-timeout'},[channel.port2]);
+      setTimeout(function(){location.reload();},2000);
+      return true;
+    }catch(error){
+      show('לא ניתן להשלים שחזור אוטומטי: '+(error&&error.message?error.message:String(error))+' . הנתונים המקומיים לא שונו.');
+      return false;
+    }
+  }
   async function checkForUpdate(){
     show('בודק מול שרת הפרסום אם קיימת גרסה חדשה…');
     retryButton.disabled=true;
@@ -96,6 +115,7 @@
   setTimeout(function(){
     if(ready||window.__LF_APP_READY__)return;
     show('האפליקציה לא סיימה להיטען. שכבת ההתאוששות העצמאית פועלת ותבדוק עדכון בלי למחוק נתונים.');
+    if(rollbackAfterFailedUpdate())return;
     checkForUpdate();
   },20000);
 })();
