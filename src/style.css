@@ -124,3 +124,18 @@ footer {
 .app-shell:not(.is-rotated):has(.update-notice:not([hidden])) .layout {
   height: auto;
 }
+
+
+/* Keep the WebGL drawing buffer aligned with the responsive scene viewport.
+   Three.js setSize(..., false) intentionally leaves CSS sizing to the stylesheet. */
+#scene,
+#scene canvas {
+  width: 100%;
+  height: 100%;
+}
+
+#scene canvas {
+  display: block;
+  max-width: 100%;
+  touch-action: none;
+}
