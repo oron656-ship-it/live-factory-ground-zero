@@ -5,7 +5,8 @@
 <meta name="theme-color" content="#0b0f14"><title>LIVE-FACTORY · Ground Zero 0.4.0</title>
 </head>
 <body>
-<header class="topbar"><div><strong>LIVE-FACTORY</strong><span>GROUND ZERO · 0.4.0</span></div><span id="saveState">מוכן</span></header>
+<div id="appShell" class="app-shell">
+<header class="topbar"><div><strong>LIVE-FACTORY</strong><span>GROUND ZERO · 0.4.0</span></div><span id="saveState">מוכן</span><button id="rotateBtn" class="rotate-btn" type="button" aria-label="סיבוב הממשק לרוחב">↻ סיבוב לרוחב</button></header>
 <main class="layout">
 <aside class="panel">
 <h1>תכנון שטח המפעל</h1><p class="muted">סביבת בדיקה ראשונית לתכנון טופוגרפי</p>
@@ -18,5 +19,6 @@
 </aside>
 <section class="viewport"><div class="viewportHint">גרור לסיבוב · גלגלת/צביטה להתקרבות · בחר אזור ברשת</div><div id="scene"></div><div class="legend"><span>קרקע טופוגרפית להדגמה בלבד</span><span id="modeLabel">מצב ניווט</span></div></section>
 </main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה.</footer>
+</div>
 <script type="module" src="/src/main.js"></script>
 </body></html>
