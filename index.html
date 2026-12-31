@@ -45,7 +45,7 @@
     retryButton=document.createElement('button');retryButton.type='button';retryButton.textContent='בדיקה חוזרת';
     Object.assign(retryButton.style,{display:'block',width:'100%',padding:'12px',marginTop:'10px',border:'1px solid #607080',borderRadius:'10px',background:'transparent',color:'#fff',fontSize:'15px'});
     card.append(title,statusNode,note,recoveryButton,retryButton);panel.append(card);document.body.append(panel);
-    recoveryButton.addEventListener('click',checkForUpdate);
+    recoveryButton.addEventListener('click',function(){if(registration&&registration.waiting)activateWaitingUpdate();else checkForUpdate();});
     retryButton.addEventListener('click',checkForUpdate);
   }
   function showRecovery(message){
@@ -57,6 +57,24 @@
     updateNotice.hidden=false;
     applyUpdateButton.disabled=false;
     applyUpdateButton.textContent='סיימתי – אפשר לעדכן';
+    if(recoveryButton&&!ready){recoveryButton.disabled=false;recoveryButton.textContent='התקנת גרסה שנבדקה';}
+  }
+  function activateWaitingUpdate(){
+    if(!registration||!registration.waiting)return;
+    const saveBeforeUpdate=window.__LF_SAVE_BEFORE_UPDATE__;
+    if(typeof saveBeforeUpdate==='function'&&!saveBeforeUpdate()){
+      alert('השמירה לא הושלמה. העדכון לא הופעל כדי להגן על העבודה שלך.');
+      return;
+    }
+    if(typeof saveBeforeUpdate!=='function'&&ready){
+      alert('לא ניתן לאמת את השמירה. העדכון לא הופעל.');
+      return;
+    }
+    try{sessionStorage.setItem('lf-update-activation-pending','1');}
+    catch{alert('לא ניתן להפעיל עדכון בבטחה כי האחסון הזמני אינו זמין. העדכון לא הופעל.');return;}
+    if(recoveryButton){recoveryButton.disabled=true;recoveryButton.textContent='מפעיל גרסה שנבדקה…';}
+    if(applyUpdateButton){applyUpdateButton.disabled=true;applyUpdateButton.textContent='מפעיל עדכון…';}
+    registration.waiting.postMessage({type:'SKIP_WAITING'});
   }
   function inspectRegistration(){
     if(!registration)return;
@@ -123,18 +141,7 @@
       inspectRegistration();
     }catch(error){console.warn('Update manager could not initialize:',error);}
   }
-  applyUpdateButton.addEventListener('click',function(){
-    if(!registration||!registration.waiting)return;
-    const saveBeforeUpdate=window.__LF_SAVE_BEFORE_UPDATE__;
-    if(typeof saveBeforeUpdate!=='function'||!saveBeforeUpdate()){
-      alert('השמירה לא הושלמה. העדכון לא הופעל כדי להגן על העבודה שלך.');
-      return;
-    }
-    try{sessionStorage.setItem('lf-update-activation-pending','1');}
-    catch{alert('לא ניתן להפעיל עדכון בבטחה כי האחסון הזמני אינו זמין. העדכון לא הופעל.');return;}
-    applyUpdateButton.disabled=true;applyUpdateButton.textContent='מפעיל עדכון…';
-    registration.waiting.postMessage({type:'SKIP_WAITING'});
-  });
+  applyUpdateButton.addEventListener('click',activateWaitingUpdate);
   if(navigator.serviceWorker){
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(reloadStarted)return;
