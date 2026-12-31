@@ -4,7 +4,7 @@ const BUILD_ID='__BUILD_VERSION__';
 const CACHE_NAME=CACHE_PREFIX+BUILD_ID;
 const ROLLBACK_KEY='__rollback_to_previous__';
 async function cacheNames(){return(await caches.keys()).filter(name=>name.startsWith(CACHE_PREFIX)).sort((a,b)=>(Number(b.split('-').at(-1))||0)-(Number(a.split('-').at(-1))||0))}
-async function previousCacheName(){return(await cacheNames()).filter(name=>name!==CACHE_NAME).at(-1)||null}
+async function previousCacheName(){return(await cacheNames()).filter(name=>name!==CACHE_NAME).at(0)||null}
 async function isRollbackMode(){const cache=await caches.open(CACHE_NAME);return Boolean(await cache.match(ROLLBACK_KEY))}
 async function validateAndCacheBuild(cache){
   const shellResponse=await fetch(APP_BASE,{cache:'reload'});
