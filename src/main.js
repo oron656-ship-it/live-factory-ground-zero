@@ -48,7 +48,37 @@ function drawGrid(){if(grid){scene.remove(grid);grid.geometry.dispose();grid.mat
 function drawZones(){zones.clear();const mat=new THREE.LineBasicMaterial({color:0x8ba1b3,transparent:true,opacity:.55});for(let c=1;c<S.cols;c++){let x=-S.w/2+c*S.w/S.cols;zones.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,1,-S.d/2),new THREE.Vector3(x,1,S.d/2)]),mat))}for(let r=1;r<S.rows;r++){let z=-S.d/2+r*S.d/S.rows;zones.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-S.w/2,1,z),new THREE.Vector3(S.w/2,1,z)]),mat))}}
 function drawLevels(){levels.clear();for(const [key,y] of Object.entries(S.levels)){const [c,r]=key.split('-').map(Number),x0=-S.w/2+c*S.w/S.cols,x1=x0+S.w/S.cols,z0=-S.d/2+r*S.d/S.rows,z1=z0+S.d/S.rows;const pts=[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[x0,y,z0]].map(p=>new THREE.Vector3(...p));levels.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffc66d})))}}
 function buildTerrain(){const g=new THREE.PlaneGeometry(S.w,S.d,S.nx-1,S.nz-1);g.rotateX(-Math.PI/2);const pos=g.attributes.position;let k=0,colors=[];for(let j=0;j<S.nz;j++)for(let i=0;i<S.nx;i++){const h=S.h[j][i];pos.setY(k++,h);const t=THREE.MathUtils.clamp((h+1)/13,0,1),c=new THREE.Color().setRGB(.18+t*.12,.34+t*.2,.2+t*.08);colors.push(c.r,c.g,c.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();if(terrain){scene.remove(terrain);terrain.geometry.dispose();terrain.material.dispose()}terrain=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));scene.add(terrain);drawGrid();drawZones();drawLevels();metrics()}
-function resize(){const el=$('scene'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe($('scene'));resize();buildTerrain();
+function resize(){
+  const el=$('scene');
+  const w=Math.round(el.clientWidth);
+  const h=Math.round(el.clientHeight);
+  if(!w||!h)return;
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w,h,false);
+}
+let resizeFrame=0;
+function scheduleResize(){
+  if(resizeFrame)cancelAnimationFrame(resizeFrame);
+  resizeFrame=requestAnimationFrame(()=>{
+    resizeFrame=0;
+    resize();
+    // iOS Safari may settle its viewport dimensions over several frames after rotation.
+    setTimeout(resize,80);
+    setTimeout(resize,240);
+    setTimeout(resize,500);
+  });
+}
+const sceneElement=$('scene');
+const sceneResizeObserver=new ResizeObserver(scheduleResize);
+sceneResizeObserver.observe(sceneElement);
+window.addEventListener('resize',scheduleResize,{passive:true});
+window.addEventListener('orientationchange',scheduleResize,{passive:true});
+window.addEventListener('pageshow',scheduleResize);
+if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleResize,{passive:true});
+if(screen.orientation)screen.orientation.addEventListener?.('change',scheduleResize);
+scheduleResize();
+buildTerrain();
 function zoneStats(c,r){const lastI=S.nx-1,lastJ=S.nz-1;let i0=Math.max(0,Math.min(lastI,Math.floor(c*S.nx/S.cols))),i1=Math.max(0,Math.min(lastI,Math.floor((c+1)*S.nx/S.cols))),j0=Math.max(0,Math.min(lastJ,Math.floor(r*S.nz/S.rows))),j1=Math.max(0,Math.min(lastJ,Math.floor((r+1)*S.nz/S.rows))),min=Infinity,max=-Infinity,sum=0,n=0;for(let j=j0;j<=j1;j++){const row=S.h[j];if(!Array.isArray(row))continue;for(let i=i0;i<=i1;i++){const v=row[i];if(!Number.isFinite(v))continue;min=Math.min(min,v);max=Math.max(max,v);sum+=v;n++}}return{min:n?min:0,max:n?max:0,avg:n?sum/n:0,area:S.w/S.cols*S.d/S.rows}}
 function metrics(){if(!S.selected){$('zoneName').textContent='לא נבחר אזור';$('zoneArea').textContent=$('zoneAvg').textContent=$('zoneRange').textContent='—';return}const[c,r]=S.selected.split('-').map(Number),m=zoneStats(c,r);$('zoneName').textContent='אזור '+(c+1)+'-'+(r+1);$('zoneArea').textContent=Math.round(m.area).toLocaleString('he-IL')+' מ״ר';$('zoneAvg').textContent=m.avg.toFixed(2)+' מ׳';$('zoneRange').textContent=m.min.toFixed(1)+'–'+m.max.toFixed(1)+' מ׳'}
 function hit(e){const b=renderer.domElement.getBoundingClientRect();if(appShell.classList.contains('is-rotated')){pointer.x=(e.clientY-b.top)/b.height*2-1;pointer.y=(e.clientX-b.left)/b.width*2-1}else{pointer.x=(e.clientX-b.left)/b.width*2-1;pointer.y=-(e.clientY-b.top)/b.height*2+1}ray.setFromCamera(pointer,camera);return ray.intersectObject(terrain)[0]}
