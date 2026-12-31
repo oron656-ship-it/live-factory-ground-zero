@@ -47,6 +47,7 @@ async function main() {
 
   assert(/<script[^>]+type=["']module["']/i.test(html), 'The deployed HTML has no module entry point.');
   assert(/assets\//.test(html), 'The deployed HTML does not reference Vite production assets.');
+  assert(!/registration\.waiting\s*&&\s*navigator\.serviceWorker\.controller/.test(html), 'PWA update detection must not hide a waiting worker when no controller is present.');
 
   const workerType = workerResponse.headers.get('content-type') || '';
   assert(/javascript|ecmascript/i.test(workerType), `Invalid service-worker content type: ${workerType || 'missing'}`);
