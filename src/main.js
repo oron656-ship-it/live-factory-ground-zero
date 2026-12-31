@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 const $=id=>document.getElementById(id);
+const appShell=$('appShell');
+$('rotateBtn').addEventListener('click',()=>{appShell.classList.add('is-rotated');$('rotateBtn').hidden=true;requestAnimationFrame(resize);});
 const S={w:600,d:400,nx:121,nz:81,h:[],original:[],cols:6,rows:4,selected:null,levels:{},proposals:[],log:[],edit:false,tool:'raise',radius:18,strength:.8};
 const KEY='live-factory-ground-zero-v4';
 const base=(x,z)=>5+2.8*Math.sin(x/95)*Math.cos(z/83)+1.4*Math.sin((x+z)/47)+.6*Math.cos(z/29);
@@ -20,7 +22,7 @@ function buildTerrain(){const g=new THREE.PlaneGeometry(S.w,S.d,S.nx-1,S.nz-1);g
 function resize(){const el=$('scene'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe($('scene'));resize();buildTerrain();
 function zoneStats(c,r){let i0=Math.floor(c*S.nx/S.cols),i1=Math.floor((c+1)*S.nx/S.cols),j0=Math.floor(r*S.nz/S.rows),j1=Math.floor((r+1)*S.nz/S.rows),min=Infinity,max=-Infinity,sum=0,n=0;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){let v=S.h[j][i];min=Math.min(min,v);max=Math.max(max,v);sum+=v;n++}return{min,max,avg:sum/n,area:S.w/S.cols*S.d/S.rows}}
 function metrics(){if(!S.selected){$('zoneName').textContent='לא נבחר אזור';$('zoneArea').textContent=$('zoneAvg').textContent=$('zoneRange').textContent='—';return}const[c,r]=S.selected.split('-').map(Number),m=zoneStats(c,r);$('zoneName').textContent='אזור '+(c+1)+'-'+(r+1);$('zoneArea').textContent=Math.round(m.area).toLocaleString('he-IL')+' מ״ר';$('zoneAvg').textContent=m.avg.toFixed(2)+' מ׳';$('zoneRange').textContent=m.min.toFixed(1)+'–'+m.max.toFixed(1)+' מ׳'}
-function hit(e){const b=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-b.left)/b.width*2-1;pointer.y=-(e.clientY-b.top)/b.height*2+1;ray.setFromCamera(pointer,camera);return ray.intersectObject(terrain)[0]}
+function hit(e){const b=renderer.domElement.getBoundingClientRect();if(appShell.classList.contains('is-rotated')){pointer.x=(e.clientY-b.top)/b.height*2-1;pointer.y=(e.clientX-b.left)/b.width*2-1}else{pointer.x=(e.clientX-b.left)/b.width*2-1;pointer.y=-(e.clientY-b.top)/b.height*2+1}ray.setFromCamera(pointer,camera);return ray.intersectObject(terrain)[0]}
 function select(p){const c=Math.max(0,Math.min(S.cols-1,Math.floor((p.x+S.w/2)/S.w*S.cols))),r=Math.max(0,Math.min(S.rows-1,Math.floor((p.z+S.d/2)/S.d*S.rows)));S.selected=c+'-'+r;metrics()}
 function paint(p){let changed=false;for(let j=0;j<S.nz;j++)for(let i=0;i<S.nx;i++){const x=(i/(S.nx-1)-.5)*S.w,z=(j/(S.nz-1)-.5)*S.d,d=Math.hypot(x-p.x,z-p.z);if(d>S.radius)continue;const w=(1-d/S.radius)**2*S.strength,old=S.h[j][i];let v=old;if(S.tool==='raise')v+=w*.22;else if(S.tool==='lower')v-=w*.22;else if(S.tool==='flatten')v+=(0-old)*Math.min(.25,w*.2);else{let sum=0,n=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const row=S.h[j+dj];if(row&&row[i+di]!==undefined){sum+=row[i+di];n++}}v+=(sum/n-old)*Math.min(.8,w*.18)}if(v!==old){S.h[j][i]=v;changed=true}}if(changed){let k=0,pos=terrain.geometry.attributes.position;for(let j=0;j<S.nz;j++)for(let i=0;i<S.nx;i++)pos.setY(k++,S.h[j][i]);pos.needsUpdate=true;terrain.geometry.computeVertexNormals();metrics()}}
 renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};if(S.edit){controls.enabled=false;const h=hit(e);if(h)paint(h.point)}});
