@@ -76,10 +76,19 @@
     if(applyUpdateButton){applyUpdateButton.disabled=true;applyUpdateButton.textContent='מפעיל עדכון…';}
     registration.waiting.postMessage({type:'SKIP_WAITING'});
   }
+  function watchInstalling(worker){
+    if(!worker||worker.__lfWaitingUpdateWatch)return;
+    worker.__lfWaitingUpdateWatch=true;
+    worker.addEventListener('statechange',function(){
+      inspectRegistration();
+      if(worker.state==='installed')setTimeout(inspectRegistration,0);
+    });
+  }
   function inspectRegistration(){
     if(!registration)return;
     if(registration.waiting){showWaitingUpdate();return;}
-    if(!registration.installing)updateNotice.hidden=true;
+    if(registration.installing){watchInstalling(registration.installing);return;}
+    updateNotice.hidden=true;
   }
   function requestRollback(reason,requireApprovedUpdate){
     try{
@@ -144,11 +153,14 @@
     if(!('serviceWorker' in navigator))return;
     try{
       await ensureRegistration();
+      // Attach to an already-running install as well as future updatefound events.
+      // Otherwise an install that began before this page attached its listener can
+      // finish without the in-app update notice being shown until the next reload.
       registration.addEventListener('updatefound',function(){
-        const installing=registration.installing;
-        if(!installing)return;
-        installing.addEventListener('statechange',inspectRegistration);
+        watchInstalling(registration.installing);
+        inspectRegistration();
       });
+      watchInstalling(registration.installing);
       inspectRegistration();
 
       // Check while the app is open, and immediately when it returns to the foreground.
