@@ -2,6 +2,31 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 const $=id=>document.getElementById(id);
+function showRuntimeError(title,detail=''){
+  const host=$('scene')||document.body;
+  let panel=document.getElementById('runtimeErrorPanel');
+  if(!panel){
+    panel=document.createElement('div');
+    panel.id='runtimeErrorPanel';
+    Object.assign(panel.style,{position:'absolute',inset:'12px',zIndex:'20',overflow:'auto',padding:'18px',border:'1px solid #b85b5b',borderRadius:'10px',background:'#171015',color:'#fff',fontFamily:'system-ui,sans-serif',direction:'rtl',textAlign:'right',whiteSpace:'pre-wrap',fontSize:'14px'});
+    host.append(panel);
+  }
+  panel.replaceChildren();
+  const heading=document.createElement('strong');
+  heading.textContent=title;
+  heading.style.fontSize='17px';
+  const message=document.createElement('p');
+  message.textContent=detail||'לא התקבל פירוט נוסף.';
+  const hint=document.createElement('p');
+  hint.textContent='פרטי אבחון: '+navigator.userAgent+' | אזור תלת־ממד: '+(host.clientWidth||0)+'×'+(host.clientHeight||0);
+  panel.append(heading,message,hint);
+}
+window.addEventListener('error',event=>{
+  showRuntimeError('שגיאה בהפעלת סביבת התלת־ממד',event.message||event.error?.message||'שגיאת JavaScript לא מזוהה');
+});
+window.addEventListener('unhandledrejection',event=>{
+  showRuntimeError('פעולה פנימית נכשלה',event.reason?.message||String(event.reason||'שגיאה לא מזוהה'));
+});
 const appShell=$('appShell');
 $('rotateBtn').addEventListener('click',()=>{appShell.classList.add('is-rotated');$('rotateBtn').hidden=true;requestAnimationFrame(resize);});
 const S={w:600,d:400,nx:121,nz:81,h:[],original:[],cols:6,rows:4,selected:null,levels:{},proposals:[],log:[],edit:false,tool:'raise',radius:18,strength:.8};
@@ -10,7 +35,7 @@ const base=(x,z)=>5+2.8*Math.sin(x/95)*Math.cos(z/83)+1.4*Math.sin((x+z)/47)+.6*
 function generate(){S.h=Array.from({length:S.nz},(_,j)=>Array.from({length:S.nx},(_,i)=>base((i/(S.nx-1)-.5)*S.w,(j/(S.nz-1)-.5)*S.d)));S.original=S.h.map(r=>r.slice())}generate();
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1219);
 const camera=new THREE.PerspectiveCamera(48,1,.1,3000);camera.position.set(420,390,500);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));$('scene').append(renderer.domElement);
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});}catch(error){showRuntimeError('לא ניתן להפעיל תלת־ממד (WebGL)',error?.message||String(error));throw error;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));$('scene').append(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();showRuntimeError('חיבור התלת־ממד אבד','הדפדפן הפסיק את WebGL, בדרך כלל בגלל מגבלת זיכרון גרפי או איפוס של מנהל הגרפיקה. יש לרענן את הדף לאחר סגירת לשוניות כבדות.');});
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI*.48;
 scene.add(new THREE.HemisphereLight(0xc8e5ff,0x293323,2));const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(-250,450,200);scene.add(sun);
 let terrain,grid,outline;const zones=new THREE.Group(),levels=new THREE.Group();scene.add(zones,levels);
