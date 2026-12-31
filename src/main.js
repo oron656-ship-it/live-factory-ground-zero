@@ -138,3 +138,5 @@ $('applyUpdateBtn').addEventListener('click',()=>{
   updateRegistration.waiting.postMessage({type:'SKIP_WAITING'});
 });
 initializeUpdates();
+window.__LF_APP_READY__=true;
+window.dispatchEvent(new Event('lf-app-ready'));
