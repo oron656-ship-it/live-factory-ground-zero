@@ -29,7 +29,7 @@ jobs:
           printf '{"version":"0.5.0","build":"%s","buildId":"%s","publishedAt":"%s"}\n' "$GITHUB_RUN_NUMBER" "$BUILD_ID" "$PUBLISHED_AT" > public/build-info.json
           sed -i "s/__BUILD_VERSION__/${BUILD_ID}/g" public/service-worker.js
           node --check public/service-worker.js
-      - run: npm run build -- --base=/live-factory-ground-zero/
+      - run: npm run build -- --base=/live-factory-ground-zero/ --manifest=manifest.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

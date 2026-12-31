@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 const $=id=>document.getElementById(id);
+function requestUpdateRollback(reason){
+  if(!('serviceWorker' in navigator)||sessionStorage.getItem('lf-update-rollback-attempted')==='1')return;
+  const controller=navigator.serviceWorker.controller;
+  if(!controller)return;
+  sessionStorage.setItem('lf-update-rollback-attempted','1');
+  const channel=new MessageChannel();
+  channel.port1.onmessage=()=>location.reload();
+  controller.postMessage({type:'ROLLBACK',reason:String(reason||'runtime-error')},[channel.port2]);
+  setTimeout(()=>location.reload(),1500);
+}
 function showRuntimeError(title,detail=''){
   const host=$('scene')||document.body;
   let panel=document.getElementById('runtimeErrorPanel');
@@ -20,6 +30,7 @@ function showRuntimeError(title,detail=''){
   const hint=document.createElement('p');
   hint.textContent='פרטי אבחון: '+navigator.userAgent+' | אזור תלת־ממד: '+(host.clientWidth||0)+'×'+(host.clientHeight||0);
   panel.append(heading,message,hint);
+  requestUpdateRollback(title+': '+detail);
 }
 window.addEventListener('error',event=>{
   showRuntimeError('שגיאה בהפעלת סביבת התלת־ממד',event.message||event.error?.message||'שגיאת JavaScript לא מזוהה');
