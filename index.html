@@ -87,12 +87,16 @@
     }
   }
   window.__LF_REQUEST_UPDATE_ROLLBACK__=function(reason){return requestRollback(reason,true);};
+  async function ensureRegistration(){
+    if(!registration)registration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./'});
+    return registration;
+  }
   async function checkForUpdate(){
     showRecovery('בודק מול שרת הפרסום אם קיימת גרסה חדשה שנבדקה…');
     retryButton.disabled=true;recoveryButton.disabled=true;
     try{
       if(!('serviceWorker' in navigator))throw new Error('הדפדפן אינו תומך בעדכוני Service Worker');
-      if(!registration)registration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./'});
+      await ensureRegistration();
       await registration.update();
       inspectRegistration();
       if(registration.waiting&&navigator.serviceWorker.controller){
@@ -108,7 +112,7 @@
   async function startUpdateManager(){
     if(!('serviceWorker' in navigator))return;
     try{
-      registration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./'});
+      await ensureRegistration();
       registration.addEventListener('updatefound',function(){
         const installing=registration.installing;
         if(!installing)return;
