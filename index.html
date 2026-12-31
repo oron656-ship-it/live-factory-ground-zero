@@ -127,6 +127,19 @@
       showRecovery('בדיקת העדכון לא הצליחה: '+(error&&error.message||String(error))+'. הנתונים המקומיים לא שונו.');
     }finally{retryButton.disabled=false;recoveryButton.disabled=false;}
   }
+  let updateCheckInProgress=false;
+  async function checkForAvailableUpdate(){
+    if(!registration||updateCheckInProgress||document.visibilityState==='hidden')return;
+    updateCheckInProgress=true;
+    try{
+      await registration.update();
+    }catch(error){
+      console.warn('Background update check failed:',error);
+    }finally{
+      updateCheckInProgress=false;
+      inspectRegistration();
+    }
+  }
   async function startUpdateManager(){
     if(!('serviceWorker' in navigator))return;
     try{
@@ -137,8 +150,16 @@
         installing.addEventListener('statechange',inspectRegistration);
       });
       inspectRegistration();
-      await registration.update();
-      inspectRegistration();
+
+      // Check while the app is open, and immediately when it returns to the foreground.
+      document.addEventListener('visibilitychange',function(){
+        if(document.visibilityState==='visible')checkForAvailableUpdate();
+      });
+      window.addEventListener('pageshow',checkForAvailableUpdate);
+      window.addEventListener('focus',checkForAvailableUpdate);
+      window.setInterval(checkForAvailableUpdate,3*60*1000);
+
+      await checkForAvailableUpdate();
     }catch(error){console.warn('Update manager could not initialize:',error);}
   }
   applyUpdateButton.addEventListener('click',activateWaitingUpdate);
