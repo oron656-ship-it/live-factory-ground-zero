@@ -2,47 +2,93 @@ const APP_BASE='/live-factory-ground-zero/';
 const CACHE_PREFIX='live-factory-ground-zero-';
 const BUILD_ID='__BUILD_VERSION__';
 const CACHE_NAME=CACHE_PREFIX+BUILD_ID;
+const ROLLBACK_KEY='__rollback_to_previous__';
+async function cacheNames(){return(await caches.keys()).filter(name=>name.startsWith(CACHE_PREFIX)).sort((a,b)=>(Number(b.split('-').at(-1))||0)-(Number(a.split('-').at(-1))||0))}
+async function previousCacheName(){return(await cacheNames()).find(name=>name!==CACHE_NAME)||null}
+async function isRollbackMode(){const cache=await caches.open(CACHE_NAME);return Boolean(await cache.match(ROLLBACK_KEY))}
+async function validateAndCacheBuild(cache){
+  const shellResponse=await fetch(APP_BASE,{cache:'reload'});
+  if(!shellResponse.ok)throw new Error('Application shell failed validation');
+  const html=await shellResponse.clone().text();
+  if(!/type=["']module["']/.test(html)||!/(?:\.js|\.css)/.test(html))throw new Error('Built HTML does not reference production assets');
+  await cache.put(APP_BASE,shellResponse);
+  const manifestResponse=await fetch(APP_BASE+'manifest.json',{cache:'no-store'});
+  if(!manifestResponse.ok)throw new Error('Vite asset manifest is missing');
+  const manifest=await manifestResponse.json();
+  const assets=new Set();
+  for(const entry of Object.values(manifest)){
+    if(entry.file&&/\.(?:js|css)$/.test(entry.file))assets.add(entry.file);
+    for(const file of entry.css||[])assets.add(file);
+  }
+  if(!assets.size)throw new Error('No JavaScript or CSS assets were found');
+  for(const asset of assets){
+    const url=new URL(asset, self.location.origin+APP_BASE).href;
+    const response=await fetch(url,{cache:'reload'});
+    if(!response.ok)throw new Error('Asset validation failed: '+asset);
+    const type=response.headers.get('content-type')||'';
+    if(asset.endsWith('.js')&&!/(javascript|ecmascript)/i.test(type))throw new Error('Invalid JavaScript content type: '+asset);
+    if(asset.endsWith('.css')&&!/text\/css/i.test(type))throw new Error('Invalid CSS content type: '+asset);
+    const body=await response.clone().arrayBuffer();
+    if(!body.byteLength)throw new Error('Empty asset: '+asset);
+    await cache.put(url,response);
+  }
+  const info=await fetch(APP_BASE+'build-info.json',{cache:'no-store'});
+  if(!info.ok)throw new Error('Build metadata failed validation');
+  const metadata=await info.clone().json();
+  if(metadata.buildId!==BUILD_ID)throw new Error('Build metadata does not match this worker');
+  await cache.put(APP_BASE+'build-info.json',info);
+}
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    const shell=await fetch(APP_BASE,{cache:'reload'});
-    if(!shell.ok)throw new Error('Unable to cache application shell');
-    const info=await fetch(APP_BASE+'build-info.json',{cache:'no-store'});
-    if(!info.ok)throw new Error('Unable to cache build metadata');
-    await cache.put(APP_BASE,shell);
-    await cache.put(APP_BASE+'build-info.json',info);
+    try{await validateAndCacheBuild(cache)}
+    catch(error){await caches.delete(CACHE_NAME);throw error}
   })());
 });
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
-    const names=(await caches.keys()).filter(name=>name.startsWith(CACHE_PREFIX));
-    const previous=names.filter(name=>name!==CACHE_NAME).sort((a,b)=>(Number(b.split('-').at(-1))||0)-(Number(a.split('-').at(-1))||0));
+    const names=await cacheNames();
+    const previous=names.filter(name=>name!==CACHE_NAME);
     const keep=new Set([CACHE_NAME,...previous.slice(0,1)]);
     await Promise.all(names.filter(name=>!keep.has(name)).map(name=>caches.delete(name)));
     await self.clients.claim();
   })());
 });
-self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
+self.addEventListener('message',event=>{
+  if(event.data?.type==='SKIP_WAITING'){self.skipWaiting();return}
+  if(event.data?.type==='ROLLBACK'){
+    event.waitUntil((async()=>{
+      const previous=await previousCacheName();
+      if(!previous)throw new Error('No verified previous build is available');
+      const cache=await caches.open(CACHE_NAME);
+      await cache.put(ROLLBACK_KEY,new Response(JSON.stringify({previous,reason:event.data.reason||'runtime-error',at:Date.now()})));
+      event.ports?.[0]?.postMessage({ok:true,previous});
+    })());
+  }
+});
 self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET')return;
   const url=new URL(request.url);
   if(url.origin!==self.location.origin||!url.pathname.startsWith(APP_BASE))return;
-  if(request.mode==='navigate'){
-    event.respondWith((async()=>{
-      try{const response=await fetch(request,{cache:'no-store'});if(response.ok){const cache=await caches.open(CACHE_NAME);await cache.put(APP_BASE,response.clone())}return response}
-      catch{return(await caches.match(request))||(await caches.match(APP_BASE))}
-    })());return;
-  }
-  if(url.pathname.endsWith('/build-info.json')){
-    event.respondWith((async()=>{
-      try{const response=await fetch(request,{cache:'no-store'});if(response.ok){const cache=await caches.open(CACHE_NAME);await cache.put(request,response.clone())}return response}
-      catch{return(await caches.match(request))||Response.error()}
-    })());return;
-  }
   event.respondWith((async()=>{
-    const cached=await caches.match(request);if(cached)return cached;
-    try{const response=await fetch(request);if(response.ok&&response.type==='basic'){const cache=await caches.open(CACHE_NAME);await cache.put(request,response.clone())}return response}
-    catch{return Response.error()}
+    const rollback=await isRollbackMode();
+    if(rollback){
+      const previous=await previousCacheName();
+      if(previous){
+        const oldCache=await caches.open(previous);
+        const old=await oldCache.match(request.mode==='navigate'?APP_BASE:request);
+        if(old)return old;
+      }
+    }
+    const cache=await caches.open(CACHE_NAME);
+    if(request.mode==='navigate'){
+      const shell=await cache.match(APP_BASE);
+      try{const response=await fetch(request,{cache:'no-store'});if(response.ok&&!rollback){await cache.put(APP_BASE,response.clone());return response}}catch{}
+      return shell||Response.error();
+    }
+    const cached=await cache.match(request);
+    if(cached)return cached;
+    try{const response=await fetch(request);if(response.ok&&!rollback&&response.type==='basic')await cache.put(request,response.clone());return response}catch{return Response.error()}
   })());
 });
