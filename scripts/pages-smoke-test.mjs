@@ -50,6 +50,8 @@ async function main() {
 
   const workerType = workerResponse.headers.get('content-type') || '';
   assert(/javascript|ecmascript/i.test(workerType), `Invalid service-worker content type: ${workerType || 'missing'}`);
+  assert(!/^\\s*(?:<!doctype\\s+html|<html\\b)/i.test(worker), 'The service-worker URL returned HTML instead of JavaScript.');
+  try { new Function(worker); } catch (error) { throw new Error(`The deployed service worker is not valid JavaScript: ${error.message}`); }
   assert(worker.includes("addEventListener('install'"), 'The deployed service worker is missing its install handler.');
   assert(worker.includes("const BUILD_ID='") && !worker.includes('__BUILD_VERSION__'), 'The deployed service worker still has an unresolved build placeholder.');
 

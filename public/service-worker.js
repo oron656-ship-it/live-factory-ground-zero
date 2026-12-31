@@ -117,6 +117,9 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET')return;
   const url=new URL(request.url);
   if(url.origin!==self.location.origin||!url.pathname.startsWith(APP_BASE))return;
+  // Only the application shell navigation may use the cached HTML fallback.
+  // Requests to service-worker.js and other files must reach the network unchanged.
+  if(request.mode==='navigate'&&url.pathname!==new URL(APP_BASE,self.location.origin).pathname)return;
   event.respondWith((async()=>{
     const rollback=await rollbackTarget();
     if(rollback){
