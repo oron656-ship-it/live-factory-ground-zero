@@ -4,7 +4,7 @@
 .rotate-btn{position:absolute;left:12px;top:8px;z-index:5;background:#155b58;border-color:#258b83;font-weight:600}
 .rotate-btn[hidden]{display:none}
 #scene canvas{display:block;touch-action:none}
-.app-shell.is-rotated{position:fixed;top:0;left:0;width:100dvh;height:100vw;min-height:0;overflow:hidden;transform-origin:top left;transform:rotate(90deg) translateY(-100%);z-index:20;background:#0b0f14}
+.app-shell.is-rotated{position:fixed;top:0;left:100vw;width:100dvh;height:100vw;min-height:0;overflow:hidden;transform-origin:top left;transform:rotate(90deg);z-index:20;background:#0b0f14}
 .app-shell.is-rotated .topbar{height:52px;flex-shrink:0}
 .app-shell.is-rotated .layout{grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:calc(100% - 82px);min-height:0}
 .app-shell.is-rotated .viewport{grid-row:auto;grid-column:2;min-height:0}
