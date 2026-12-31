@@ -24,3 +24,59 @@
 .app-shell:has(.update-notice:not([hidden])) .layout{height:calc(100dvh - 146px)}
 @media(max-width:760px){.app-shell:has(.update-notice:not([hidden])) .layout{height:calc(100dvh - 152px)}}
 .app-shell.is-rotated:has(.update-notice:not([hidden])) .layout{height:calc(100% - 152px)}
+
+/* Prevent Safari from dragging the document horizontally while preserving canvas gestures. */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.topbar {
+  min-width: 0;
+  gap: 8px;
+}
+
+.topbar > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 112px);
+}
+
+.topbar > div span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topbar > span {
+  flex: 0 0 auto;
+}
+
+.layout,
+.viewport,
+.panel {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding-inline: 10px;
+  }
+
+  .topbar > div {
+    max-width: calc(100% - 100px);
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .topbar > div span {
+    font-size: 10px;
+  }
+}
