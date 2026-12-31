@@ -91,6 +91,6 @@ async function showInstalledBuild(){
 showInstalledBuild();
 setTimeout(()=>{
   window.__LF_APP_READY__=true;
-  try{sessionStorage.removeItem('lf-update-activation-pending');sessionStorage.removeItem('lf-update-rollback-attempted');}catch{}
+  try{sessionStorage.removeItem('lf-update-activation-pending');sessionStorage.removeItem('lf-recovery-rollback-attempted');}catch{}
   window.dispatchEvent(new Event('lf-app-ready'));
 },5000);

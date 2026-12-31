@@ -4,8 +4,28 @@ const BUILD_ID='__BUILD_VERSION__';
 const CACHE_NAME=CACHE_PREFIX+BUILD_ID;
 const ROLLBACK_KEY='__rollback_to_previous__';
 async function cacheNames(){return(await caches.keys()).filter(name=>name.startsWith(CACHE_PREFIX)).sort((a,b)=>(Number(b.split('-').at(-1))||0)-(Number(a.split('-').at(-1))||0))}
-async function previousCacheName(){return(await cacheNames()).filter(name=>name!==CACHE_NAME).at(0)||null}
-async function isRollbackMode(){const cache=await caches.open(CACHE_NAME);return Boolean(await cache.match(ROLLBACK_KEY))}
+async function previousCacheName(){
+  const names=(await cacheNames()).filter(name=>name!==CACHE_NAME);
+  for(const name of names){
+    const cache=await caches.open(name);
+    const marker=await cache.match(ROLLBACK_KEY);
+    if(!marker)continue;
+    try{
+      const data=await marker.json();
+      if(data.previous&&names.includes(data.previous))return data.previous;
+    }catch{}
+  }
+  return names[0]||null;
+}
+async function rollbackTarget(){
+  const cache=await caches.open(CACHE_NAME);
+  const marker=await cache.match(ROLLBACK_KEY);
+  if(!marker)return null;
+  try{
+    const data=await marker.json();
+    return data.previous||null;
+  }catch{return null}
+}
 async function validateAndCacheBuild(cache){
   const shellResponse=await fetch(APP_BASE,{cache:'reload'});
   if(!shellResponse.ok)throw new Error('Application shell failed validation');
@@ -50,6 +70,15 @@ self.addEventListener('activate',event=>{
     const names=await cacheNames();
     const previous=names.filter(name=>name!==CACHE_NAME);
     const keep=new Set([CACHE_NAME,...previous.slice(0,2)]);
+    for(const name of names){
+      const cache=await caches.open(name);
+      const marker=await cache.match(ROLLBACK_KEY);
+      if(!marker)continue;
+      try{
+        const data=await marker.json();
+        if(data.previous&&names.includes(data.previous))keep.add(data.previous);
+      }catch{}
+    }
     await Promise.all(names.filter(name=>!keep.has(name)).map(name=>caches.delete(name)));
     await self.clients.claim();
   })());
@@ -59,6 +88,10 @@ self.addEventListener('message',event=>{
   if(event.data?.type==='ROLLBACK'){
     event.waitUntil((async()=>{
       try{
+        if(event.data.approved!==true){
+          event.ports?.[0]?.postMessage({ok:false,reason:'explicit-approval-required'});
+          return;
+        }
         const previous=await previousCacheName();
         if(!previous){
           event.ports?.[0]?.postMessage({ok:false,reason:'no-previous-build'});
@@ -85,9 +118,9 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url);
   if(url.origin!==self.location.origin||!url.pathname.startsWith(APP_BASE))return;
   event.respondWith((async()=>{
-    const rollback=await isRollbackMode();
+    const rollback=await rollbackTarget();
     if(rollback){
-      const previous=await previousCacheName();
+      const previous=rollback;
       if(previous){
         const oldCache=await caches.open(previous);
         const old=await oldCache.match(request.mode==='navigate'?APP_BASE:request);
