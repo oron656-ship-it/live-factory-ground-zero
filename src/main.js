@@ -3,16 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 function requestUpdateRollback(reason){
-  try{
-    if(!('serviceWorker' in navigator)||sessionStorage.getItem('lf-update-activation-pending')!=='1'||sessionStorage.getItem('lf-update-rollback-attempted')==='1')return;
-  }catch{return;}
-  const controller=navigator.serviceWorker.controller;
-  if(!controller)return;
-  try{sessionStorage.setItem('lf-update-rollback-attempted','1');}catch{return;}
-  const channel=new MessageChannel();
-  channel.port1.onmessage=()=>location.reload();
-  controller.postMessage({type:'ROLLBACK',reason:String(reason||'runtime-error')},[channel.port2]);
-  setTimeout(()=>location.reload(),1500);
+  try{window.__LF_REQUEST_UPDATE_ROLLBACK__?.(reason)}catch{}
 }
 function showRuntimeError(title,detail=''){
   const host=$('scene')||document.body;
@@ -71,6 +62,7 @@ $('editToggle').onclick=()=>{S.edit=!S.edit;$('editToggle').textContent='הפע�
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('primary',x===b))});
 $('radius').oninput=e=>{S.radius=+e.target.value;$('radiusOut').textContent=e.target.value};$('strength').oninput=e=>{S.strength=+e.target.value;$('strengthOut').textContent=e.target.value};
 function save(){try{localStorage.setItem(KEY,JSON.stringify({w:S.w,d:S.d,nx:S.nx,nz:S.nz,h:S.h,cols:S.cols,rows:S.rows,levels:S.levels,proposals:S.proposals,log:S.log}));$('saveState').textContent='נשמר במכשיר';return true}catch(e){$('saveState').textContent='השמירה נכשלה';return false}}
+window.__LF_SAVE_BEFORE_UPDATE__=save;
 $('saveBtn').onclick=save;
 $('loadBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(!d||d.nx!==S.nx||d.nz!==S.nz||!Array.isArray(d.h)||d.h.length!==S.nz||d.h.some(r=>!Array.isArray(r)||r.length!==S.nx||r.some(v=>!Number.isFinite(v))))throw Error('לא נמצאה שמירה תקינה');Object.assign(S,{w:d.w,d:d.d,h:d.h,cols:d.cols,rows:d.rows,levels:d.levels||{},proposals:d.proposals||[],log:d.log||[]});sync();$('saveState').textContent='נטען מהמכשיר'}catch(e){alert(e.message)}};
 function sync(){$('plotWidth').value=S.w;$('plotDepth').value=S.d;$('cols').value=S.cols;$('rows').value=S.rows;renderProposals();renderLog();buildTerrain()}
@@ -86,8 +78,6 @@ $('addProposal').onclick=()=>{const title=$('proposalTitle').value.trim(),text=$
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 window.addEventListener('pagehide',()=>{renderer.dispose();terrain?.geometry.dispose();terrain?.material.dispose();controls.dispose()});
 const UPDATE_BUILD_INFO_URL=new URL('./build-info.json',location.href);
-let updateRegistration=null;
-let reloadAfterControllerChange=false;
 function formatBuildDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'תאריך לא זמין':date.toLocaleString('he-IL')}
 async function showInstalledBuild(){
   const label=$('versionLabel');
@@ -98,55 +88,7 @@ async function showInstalledBuild(){
     label.textContent='GROUND ZERO · '+info.version+' · Build '+info.build+' · עודכן '+formatBuildDate(info.publishedAt);
   }catch{label.textContent='GROUND ZERO · 0.5.0 · פרטי Build לא זמינים'}
 }
-function showUpdateAvailable(registration){
-  if(!registration.waiting||!navigator.serviceWorker.controller)return;
-  $('updateDetails').textContent='גרסה חדשה מוכנה. הגרסה המותקנת תוחלף רק לאחר אישורך.';
-  $('updateNotice').hidden=false;
-}
-async function initializeUpdates(){
-  await showInstalledBuild();
-  if(!('serviceWorker' in navigator))return;
-  const hadController=Boolean(navigator.serviceWorker.controller);
-  reloadAfterControllerChange=hadController;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(!reloadAfterControllerChange)return;
-    reloadAfterControllerChange=false;
-    location.reload();
-  });
-  try{
-    updateRegistration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./'});
-    showUpdateAvailable(updateRegistration);
-    updateRegistration.addEventListener('updatefound',()=>{
-      const installing=updateRegistration.installing;
-      if(!installing)return;
-      installing.addEventListener('statechange',()=>{
-        if(installing.state==='installed')showUpdateAvailable(updateRegistration);
-      });
-    });
-    await updateRegistration.update();
-    showUpdateAvailable(updateRegistration);
-  }catch(error){console.warn('Update system could not initialize:',error)}
-}
-$('applyUpdateBtn').addEventListener('click',()=>{
-  if(!updateRegistration?.waiting)return;
-  $('applyUpdateBtn').disabled=true;
-  $('applyUpdateBtn').textContent='שומר ומעדכן…';
-  if(!save()){
-    $('applyUpdateBtn').disabled=false;
-    $('applyUpdateBtn').textContent='סיימתי – אפשר לעדכן';
-    alert('השמירה נכשלה. העדכון לא הופעל כדי להגן על העבודה שלך.');
-    return;
-  }
-  try{sessionStorage.setItem('lf-update-activation-pending','1');}
-  catch{
-    $('applyUpdateBtn').disabled=false;
-    $('applyUpdateBtn').textContent='סיימתי – אפשר לעדכן';
-    alert('לא ניתן להפעיל עדכון בבטחה כי אחסון ההפעלה הזמני אינו זמין. העדכון לא הופעל.');
-    return;
-  }
-  updateRegistration.waiting.postMessage({type:'SKIP_WAITING'});
-});
-initializeUpdates();
+showInstalledBuild();
 setTimeout(()=>{
   window.__LF_APP_READY__=true;
   try{sessionStorage.removeItem('lf-update-activation-pending');sessionStorage.removeItem('lf-update-rollback-attempted');}catch{}
