@@ -58,11 +58,24 @@ self.addEventListener('message',event=>{
   if(event.data?.type==='SKIP_WAITING'){self.skipWaiting();return}
   if(event.data?.type==='ROLLBACK'){
     event.waitUntil((async()=>{
-      const previous=await previousCacheName();
-      if(!previous)throw new Error('No verified previous build is available');
-      const cache=await caches.open(CACHE_NAME);
-      await cache.put(ROLLBACK_KEY,new Response(JSON.stringify({previous,reason:event.data.reason||'runtime-error',at:Date.now()})));
-      event.ports?.[0]?.postMessage({ok:true,previous});
+      try{
+        const previous=await previousCacheName();
+        if(!previous){
+          event.ports?.[0]?.postMessage({ok:false,reason:'no-previous-build'});
+          return;
+        }
+        const oldCache=await caches.open(previous);
+        const shell=await oldCache.match(APP_BASE);
+        if(!shell){
+          event.ports?.[0]?.postMessage({ok:false,reason:'previous-shell-missing'});
+          return;
+        }
+        const cache=await caches.open(CACHE_NAME);
+        await cache.put(ROLLBACK_KEY,new Response(JSON.stringify({previous,reason:event.data.reason||'runtime-error',at:Date.now()})));
+        event.ports?.[0]?.postMessage({ok:true,previous});
+      }catch(error){
+        event.ports?.[0]?.postMessage({ok:false,reason:String(error&&error.message||error)});
+      }
     })());
   }
 });
