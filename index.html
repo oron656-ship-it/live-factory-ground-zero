@@ -96,7 +96,7 @@
         if(event.data&&event.data.ok){showRecovery('נמצאה גרסה קודמת שנשמרה. מחזיר אליה עכשיו…');location.reload();}
         else showRecovery('לא ניתן לשחזר גרסה קודמת: '+(event.data&&event.data.reason||'לא נמצאה גרסה תקינה')+'. הנתונים המקומיים נשארים ללא שינוי.');
       };
-      controller.postMessage({type:'ROLLBACK',reason:String(reason||'startup-recovery')},[channel.port2]);
+      controller.postMessage({type:'ROLLBACK',approved:true,reason:String(reason||'startup-recovery')},[channel.port2]);
       setTimeout(function(){if(!settled){settled=true;showRecovery('לא התקבלה תשובה ממנגנון השחזור. לא נמחקו נתונים. אפשר לנסות בדיקה חוזרת.');}},4000);
       return true;
     }catch(error){
@@ -154,7 +154,7 @@
   setTimeout(function(){
     if(ready||window.__LF_APP_READY__)return;
     showRecovery('האפליקציה לא סיימה להיטען. בודק אם קיימת גרסה תקינה קודמת לשחזור…');
-    if(requestRollback('startup-timeout',false))return;
+    if(requestRollback('startup-timeout',true))return;
     checkForUpdate();
   },20000);
 })();
