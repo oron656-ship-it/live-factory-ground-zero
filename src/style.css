@@ -139,3 +139,21 @@ footer {
   max-width: 100%;
   touch-action: none;
 }
+
+/* Recalculate the rotated shell from the current iOS visual viewport.
+   In a physically landscape viewport, use native landscape positioning instead
+   of rotating the application a second time. */
+.app-shell.is-rotated {
+  top: var(--lf-vv-top, 0px);
+  left: calc(var(--lf-vv-left, 0px) + var(--lf-vv-width, 100vw));
+  width: var(--lf-vv-height, 100dvh);
+  height: var(--lf-vv-width, 100vw);
+}
+
+.app-shell.is-rotated.is-native-landscape {
+  top: var(--lf-vv-top, 0px);
+  left: var(--lf-vv-left, 0px);
+  width: var(--lf-vv-width, 100vw);
+  height: var(--lf-vv-height, 100dvh);
+  transform: none;
+}
