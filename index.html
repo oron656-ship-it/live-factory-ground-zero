@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14"><title>LIVE-FACTORY · Ground Zero 0.4.0</title>
+</head>
+<body>
+<header class="topbar"><div><strong>LIVE-FACTORY</strong><span>GROUND ZERO · 0.4.0</span></div><span id="saveState">מוכן</span></header>
+<main class="layout">
+<aside class="panel">
+<h1>תכנון שטח המפעל</h1><p class="muted">סביבת בדיקה ראשונית לתכנון טופוגרפי</p>
+<section class="group"><h2>ניווט ועריכה</h2><button id="editToggle" class="primary">הפעלת עריכת קרקע: כבוי</button><div class="buttonGrid"><button data-tool="raise">הגבהה</button><button data-tool="lower">הנמכה</button><button data-tool="flatten">יישור</button><button data-tool="smooth">החלקה</button></div>
+<label>רדיוס מברשת <output id="radiusOut">18</output> מ׳<input id="radius" type="range" min="5" max="50" value="18"></label><label>עוצמה <output id="strengthOut">0.8</output><input id="strength" type="range" min=".1" max="2" step=".1" value=".8"></label></section>
+<section class="group"><h2>מידות המגרש</h2><label>רוחב (מ׳)<input id="plotWidth" type="number" min="100" max="2000" value="600"></label><label>עומק (מ׳)<input id="plotDepth" type="number" min="100" max="2000" value="400"></label><label>חלוקה לרוחב<input id="cols" type="number" min="1" max="30" value="6"></label><label>חלוקה לעומק<input id="rows" type="number" min="1" max="30" value="4"></label><button id="applyPlot">עדכון מגרש ורשת</button></section>
+<section class="group"><h2>אזור נבחר</h2><p id="zoneName">לא נבחר אזור</p><div class="stats"><div><small>שטח</small><b id="zoneArea">—</b></div><div><small>גובה ממוצע</small><b id="zoneAvg">—</b></div><div><small>טווח גבהים</small><b id="zoneRange">—</b></div></div><label>מפלס תכנון (מ׳)<input id="targetLevel" type="number" step=".1" value="0"></label><button id="setLevel">הגדרת מפלס תכנון לאזור</button></section>
+<section class="group"><h2>שמירה וקבצים</h2><div class="buttonGrid"><button id="saveBtn">שמירה במכשיר</button><button id="loadBtn">טעינה</button><button id="exportBtn">ייצוא JSON</button><button id="importBtn">ייבוא JSON</button></div><input id="fileInput" type="file" accept="application/json,.json" hidden><button id="resetBtn" class="danger">איפוס הקרקע המקורית</button></section>
+<section class="group"><h2>צוות הנדסי ויומן החלטות</h2><p class="muted">הצוות מציע ומתריע בלבד. רק המשתמש מאשר החלטות.</p><select id="domain"><option>תכנון אזרחי וגיאוטכני</option><option>ניקוז וניהול נגר</option><option>מים וביוב</option><option>חשמל ותקשורת</option><option>תשתיות תהליך</option><option>תיאום תכנון</option></select><input id="proposalTitle" placeholder="כותרת הצעה"><textarea id="proposalText" rows="3" placeholder="תיאור ההצעה והסיכונים"></textarea><button id="addProposal">הוספת הצעה לבדיקה</button><div id="proposals"></div><h3>יומן החלטות</h3><ol id="decisionLog"></ol></section>
+</aside>
+<section class="viewport"><div class="viewportHint">גרור לסיבוב · גלגלת/צביטה להתקרבות · בחר אזור ברשת</div><div id="scene"></div><div class="legend"><span>קרקע טופוגרפית להדגמה בלבד</span><span id="modeLabel">מצב ניווט</span></div></section>
+</main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה.</footer>
+<script type="module" src="/src/main.js"></script>
+</body></html>
