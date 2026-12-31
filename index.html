@@ -21,5 +21,85 @@
 <section class="viewport"><div class="viewportHint">גרור לסיבוב · גלגלת/צביטה להתקרבות · בחר אזור ברשת</div><div id="scene"></div><div class="legend"><span>קרקע טופוגרפית להדגמה בלבד</span><span id="modeLabel">מצב ניווט</span></div></section>
 </main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה.</footer>
 </div>
+
+<script>
+(function(){
+  var ready=false, registration=null, panel=null, statusNode=null, updateButton=null, retryButton=null, reloading=false;
+  function makePanel(){
+    if(panel)return;
+    panel=document.createElement('section');
+    panel.id='lfRecoveryPanel';
+    panel.setAttribute('role','alert');
+    Object.assign(panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',overflow:'auto',padding:'max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom))',background:'#0b0f14',color:'#f4f7fa',fontFamily:'system-ui,sans-serif',direction:'rtl',textAlign:'right',boxSizing:'border-box'});
+    var card=document.createElement('div');
+    Object.assign(card.style,{maxWidth:'560px',margin:'8vh auto',padding:'24px',border:'1px solid #40515f',borderRadius:'16px',background:'#151e27',boxShadow:'0 12px 40px #0008'});
+    var title=document.createElement('h2');title.textContent='שחזור סביבת LIVE-FACTORY';
+    statusNode=document.createElement('p');statusNode.textContent='האפליקציה לא סיימה להיטען. בודק אפשרות לעדכון בטוח…';
+    var note=document.createElement('p');note.textContent='הנתונים המקומיים לא נמחקים ולא מתאפסים בתהליך הזה.';
+    updateButton=document.createElement('button');updateButton.type='button';updateButton.textContent='התקנת עדכון מאושר';updateButton.disabled=true;
+    Object.assign(updateButton.style,{display:'block',width:'100%',padding:'14px',marginTop:'18px',border:0,borderRadius:'10px',background:'#287a63',color:'#fff',fontSize:'16px',fontWeight:'700'});
+    retryButton=document.createElement('button');retryButton.type='button';retryButton.textContent='בדיקה חוזרת';Object.assign(retryButton.style,{display:'block',width:'100%',padding:'12px',marginTop:'10px',border:'1px solid #607080',borderRadius:'10px',background:'transparent',color:'#fff',fontSize:'15px'});
+    card.append(title,statusNode,note,updateButton,retryButton);panel.append(card);document.body.append(panel);
+    updateButton.addEventListener('click',function(){
+      if(!registration||!registration.waiting)return;
+      updateButton.disabled=true;updateButton.textContent='מפעיל עדכון…';
+      registration.waiting.postMessage({type:'SKIP_WAITING'});
+    });
+    retryButton.addEventListener('click',checkForUpdate);
+  }
+  function show(message){
+    makePanel();statusNode.textContent=message;panel.style.display='block';
+  }
+  function watchRegistration(reg){
+    registration=reg;
+    function inspect(){
+      if(registration.waiting){
+        show('נמצאה גרסה חדשה שנבדקה בהצלחה וממתינה לאישור שלך. אפשר להתקין אותה עכשיו.');
+        updateButton.disabled=false;updateButton.textContent='סיימתי – אפשר לעדכן';
+      }else if(registration.installing){
+        show('נמצאה גרסה חדשה. מתבצעת בדיקת תקינות לפני התקנה…');
+        updateButton.disabled=true;
+        registration.installing.addEventListener('statechange',function(){
+          if(registration.installing && registration.installing.state==='installed')inspect();
+          if(registration.installing && registration.installing.state==='redundant')show('בדיקת הגרסה החדשה נכשלה. הגרסה הקיימת נשארת ללא שינוי. אפשר לנסות שוב מאוחר יותר.');
+        });
+      }else{
+        show('האפליקציה לא נטענה ולא נמצאה כרגע גרסה חדשה מוכנה. אפשר לבצע בדיקה חוזרת. הנתונים המקומיים נשארים ללא שינוי.');
+        updateButton.disabled=true;
+      }
+    }
+    reg.addEventListener('updatefound',inspect);
+    inspect();
+  }
+  async function checkForUpdate(){
+    show('בודק מול שרת הפרסום אם קיימת גרסה חדשה…');
+    retryButton.disabled=true;
+    try{
+      if(!('serviceWorker' in navigator))throw new Error('הדפדפן אינו תומך בעדכוני Service Worker');
+      var reg=await navigator.serviceWorker.register('./service-worker.js',{scope:'./'});
+      watchRegistration(reg);
+      await reg.update();
+      if(reg.waiting){
+        show('נמצאה גרסה חדשה שנבדקה בהצלחה וממתינה לאישור שלך. אפשר להתקין אותה עכשיו.');
+        updateButton.disabled=false;updateButton.textContent='סיימתי – אפשר לעדכן';
+      }else if(!reg.installing){
+        show('לא נמצאה כרגע גרסה חדשה מוכנה. אפשר לנסות שוב. לא בוצע שינוי בנתונים המקומיים.');
+      }
+    }catch(error){
+      show('בדיקת העדכון לא הצליחה: '+(error&&error.message?error.message:String(error))+' . הנתונים המקומיים לא שונו.');
+    }finally{retryButton.disabled=false;}
+  }
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(reloading)return;reloading=true;location.reload();
+  });
+  window.addEventListener('lf-app-ready',function(){ready=true;});
+  setTimeout(function(){
+    if(ready||window.__LF_APP_READY__)return;
+    show('האפליקציה לא סיימה להיטען. שכבת ההתאוששות העצמאית פועלת ותבדוק עדכון בלי למחוק נתונים.');
+    checkForUpdate();
+  },20000);
+})();
+</script>
+
 <script type="module" src="/src/main.js"></script>
 </body></html>
