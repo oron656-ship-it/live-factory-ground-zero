@@ -52,7 +52,7 @@
     makeRecoveryPanel();statusNode.textContent=message;panel.style.display='block';
   }
   function showWaitingUpdate(){
-    if(!registration||!registration.waiting||!navigator.serviceWorker.controller)return;
+    if(!registration||!registration.waiting)return;
     updateDetails.textContent='גרסה חדשה נבדקה וממתינה. הגרסה המותקנת תוחלף רק לאחר אישורך.';
     updateNotice.hidden=false;
     applyUpdateButton.disabled=false;
@@ -78,7 +78,7 @@
   }
   function inspectRegistration(){
     if(!registration)return;
-    if(registration.waiting&&navigator.serviceWorker.controller){showWaitingUpdate();return;}
+    if(registration.waiting){showWaitingUpdate();return;}
     if(!registration.installing)updateNotice.hidden=true;
   }
   function requestRollback(reason,requireApprovedUpdate){
@@ -117,7 +117,7 @@
       await ensureRegistration();
       await registration.update();
       inspectRegistration();
-      if(registration.waiting&&navigator.serviceWorker.controller){
+      if(registration.waiting){
         showWaitingUpdate();
         showRecovery('נמצאה גרסה חדשה. אפשר להתקין אותה דרך כפתור העדכון במסך האפליקציה לאחר שהממשק ייטען.');
       }else{
