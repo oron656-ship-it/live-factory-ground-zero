@@ -11,3 +11,12 @@
 .app-shell.is-rotated .panel{grid-row:auto;grid-column:1;min-height:0;overflow:auto;border-left:1px solid #273342;border-top:0}
 .app-shell.is-rotated footer{height:30px;min-height:30px;overflow:hidden}
 @media(max-width:760px){.app-shell.is-rotated .layout{grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:calc(100% - 82px);min-height:0}.app-shell.is-rotated .viewport{grid-row:auto;grid-column:2;min-height:0}.app-shell.is-rotated .panel{grid-row:auto;grid-column:1;min-height:0;overflow:auto;border-left:1px solid #273342;border-top:0}.app-shell.is-rotated .topbar{height:52px}}
+
+.update-notice{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#17352f;border-bottom:1px solid #3c8b76;color:#f0fff9}
+.update-notice[hidden]{display:none}
+.update-notice>div{display:grid;gap:3px;min-width:0}
+.update-notice strong{font-size:14px}
+.update-notice span{font-size:12px;color:#c3ded5}
+.update-notice button{flex-shrink:0;background:#23745f;border-color:#4aa88b;font-weight:700}
+.update-notice button:disabled{opacity:.7}
+@media(max-width:760px){.update-notice{align-items:stretch;flex-direction:column}.update-notice button{width:100%;min-height:42px}}
