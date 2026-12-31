@@ -75,15 +75,30 @@
   }
   function rollbackAfterFailedUpdate(){
     try{
-      if(sessionStorage.getItem('lf-update-activation-pending')!=='1'||sessionStorage.getItem('lf-update-rollback-attempted')==='1')return false;
+      if(sessionStorage.getItem('lf-recovery-rollback-attempted')==='1')return false;
       var controller=navigator.serviceWorker&&navigator.serviceWorker.controller;
       if(!controller)return false;
-      sessionStorage.setItem('lf-update-rollback-attempted','1');
-      show('העדכון האחרון לא השלים את הפעלת האפליקציה. מנסה לחזור לגרסה התקינה הקודמת…');
+      sessionStorage.setItem('lf-recovery-rollback-attempted','1');
+      show('האפליקציה לא עלתה. בודק אם קיימת גרסה תקינה קודמת לשחזור…');
       var channel=new MessageChannel();
-      channel.port1.onmessage=function(){location.reload();};
-      controller.postMessage({type:'ROLLBACK',reason:'approved-update-startup-timeout'},[channel.port2]);
-      setTimeout(function(){location.reload();},2000);
+      var settled=false;
+      channel.port1.onmessage=function(event){
+        if(settled)return;
+        settled=true;
+        if(event.data&&event.data.ok){
+          show('נמצאה גרסה קודמת. מחזיר אליה עכשיו…');
+          location.reload();
+        }else{
+          show('לא נמצאה גרסה קודמת זמינה לשחזור. לא בוצע שינוי בנתונים. אפשר לנסות בדיקה חוזרת.');
+          checkForUpdate();
+        }
+      };
+      controller.postMessage({type:'ROLLBACK',reason:'recovery-screen-startup-timeout'},[channel.port2]);
+      setTimeout(function(){
+        if(settled)return;
+        settled=true;
+        show('לא התקבלה תשובה ממנגנון השחזור. הגרסה והנתונים לא נמחקו. אפשר לנסות בדיקה חוזרת.');
+      },3000);
       return true;
     }catch(error){
       show('לא ניתן להשלים שחזור אוטומטי: '+(error&&error.message?error.message:String(error))+' . הנתונים המקומיים לא שונו.');

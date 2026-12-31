@@ -4,7 +4,7 @@ const BUILD_ID='__BUILD_VERSION__';
 const CACHE_NAME=CACHE_PREFIX+BUILD_ID;
 const ROLLBACK_KEY='__rollback_to_previous__';
 async function cacheNames(){return(await caches.keys()).filter(name=>name.startsWith(CACHE_PREFIX)).sort((a,b)=>(Number(b.split('-').at(-1))||0)-(Number(a.split('-').at(-1))||0))}
-async function previousCacheName(){return(await cacheNames()).find(name=>name!==CACHE_NAME)||null}
+async function previousCacheName(){return(await cacheNames()).filter(name=>name!==CACHE_NAME).at(-1)||null}
 async function isRollbackMode(){const cache=await caches.open(CACHE_NAME);return Boolean(await cache.match(ROLLBACK_KEY))}
 async function validateAndCacheBuild(cache){
   const shellResponse=await fetch(APP_BASE,{cache:'reload'});
@@ -49,7 +49,7 @@ self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const names=await cacheNames();
     const previous=names.filter(name=>name!==CACHE_NAME);
-    const keep=new Set([CACHE_NAME,...previous.slice(0,1)]);
+    const keep=new Set([CACHE_NAME,...previous.slice(0,2)]);
     await Promise.all(names.filter(name=>!keep.has(name)).map(name=>caches.delete(name)));
     await self.clients.claim();
   })());
@@ -58,11 +58,24 @@ self.addEventListener('message',event=>{
   if(event.data?.type==='SKIP_WAITING'){self.skipWaiting();return}
   if(event.data?.type==='ROLLBACK'){
     event.waitUntil((async()=>{
-      const previous=await previousCacheName();
-      if(!previous)throw new Error('No verified previous build is available');
-      const cache=await caches.open(CACHE_NAME);
-      await cache.put(ROLLBACK_KEY,new Response(JSON.stringify({previous,reason:event.data.reason||'runtime-error',at:Date.now()})));
-      event.ports?.[0]?.postMessage({ok:true,previous});
+      try{
+        const previous=await previousCacheName();
+        if(!previous){
+          event.ports?.[0]?.postMessage({ok:false,reason:'no-previous-build'});
+          return;
+        }
+        const oldCache=await caches.open(previous);
+        const shell=await oldCache.match(APP_BASE);
+        if(!shell){
+          event.ports?.[0]?.postMessage({ok:false,reason:'previous-shell-missing'});
+          return;
+        }
+        const cache=await caches.open(CACHE_NAME);
+        await cache.put(ROLLBACK_KEY,new Response(JSON.stringify({previous,reason:event.data.reason||'runtime-error',at:Date.now()})));
+        event.ports?.[0]?.postMessage({ok:true,previous});
+      }catch(error){
+        event.ports?.[0]?.postMessage({ok:false,reason:String(error&&error.message||error)});
+      }
     })());
   }
 });
