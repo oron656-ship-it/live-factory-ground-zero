@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
   pages: write
@@ -19,11 +21,20 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Prepare build metadata and versioned service worker
+        run: |
+          mkdir -p public
+          PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          BUILD_ID="0.5.0-build-${GITHUB_RUN_NUMBER}"
+          printf '{"version":"0.5.0","build":"%s","buildId":"%s","publishedAt":"%s"}\n' "$GITHUB_RUN_NUMBER" "$BUILD_ID" "$PUBLISHED_AT" > public/build-info.json
+          sed -i "s/__BUILD_VERSION__/${BUILD_ID}/g" public/service-worker.js
+          node --check public/service-worker.js
       - run: npm run build -- --base=/live-factory-ground-zero/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
