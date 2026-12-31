@@ -57,7 +57,7 @@ renderer.domElement.addEventListener('pointercancel',()=>{down=null;controls.ena
 $('editToggle').onclick=()=>{S.edit=!S.edit;$('editToggle').textContent='הפעלת עריכת קרקע: '+(S.edit?'פעיל':'כבוי');$('modeLabel').textContent=S.edit?'מצב עריכת קרקע':'מצב ניווט';renderer.domElement.style.cursor=S.edit?'crosshair':'grab'};
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('primary',x===b))});
 $('radius').oninput=e=>{S.radius=+e.target.value;$('radiusOut').textContent=e.target.value};$('strength').oninput=e=>{S.strength=+e.target.value;$('strengthOut').textContent=e.target.value};
-function save(){try{localStorage.setItem(KEY,JSON.stringify({w:S.w,d:S.d,nx:S.nx,nz:S.nz,h:S.h,cols:S.cols,rows:S.rows,levels:S.levels,proposals:S.proposals,log:S.log}));$('saveState').textContent='נשמר במכשיר'}catch(e){$('saveState').textContent='השמירה נכשלה'}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({w:S.w,d:S.d,nx:S.nx,nz:S.nz,h:S.h,cols:S.cols,rows:S.rows,levels:S.levels,proposals:S.proposals,log:S.log}));$('saveState').textContent='נשמר במכשיר';return true}catch(e){$('saveState').textContent='השמירה נכשלה';return false}}
 $('saveBtn').onclick=save;
 $('loadBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(!d||d.nx!==S.nx||d.nz!==S.nz||!Array.isArray(d.h)||d.h.length!==S.nz||d.h.some(r=>!Array.isArray(r)||r.length!==S.nx||r.some(v=>!Number.isFinite(v))))throw Error('לא נמצאה שמירה תקינה');Object.assign(S,{w:d.w,d:d.d,h:d.h,cols:d.cols,rows:d.rows,levels:d.levels||{},proposals:d.proposals||[],log:d.log||[]});sync();$('saveState').textContent='נטען מהמכשיר'}catch(e){alert(e.message)}};
 function sync(){$('plotWidth').value=S.w;$('plotDepth').value=S.d;$('cols').value=S.cols;$('rows').value=S.rows;renderProposals();renderLog();buildTerrain()}
@@ -72,3 +72,58 @@ function renderProposals(){$('proposals').replaceChildren(...S.proposals.map(p=>
 $('addProposal').onclick=()=>{const title=$('proposalTitle').value.trim(),text=$('proposalText').value.trim();if(!title||!text)return alert('יש למלא כותרת ותיאור');S.proposals.unshift({title,text,domain:$('domain').value,status:'ממתינה'});$('proposalTitle').value='';$('proposalText').value='';renderProposals();save()};
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 window.addEventListener('pagehide',()=>{renderer.dispose();terrain?.geometry.dispose();terrain?.material.dispose();controls.dispose()});
+const UPDATE_BUILD_INFO_URL=new URL('./build-info.json',location.href);
+let updateRegistration=null;
+let reloadAfterControllerChange=false;
+function formatBuildDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'תאריך לא זמין':date.toLocaleString('he-IL')}
+async function showInstalledBuild(){
+  const label=$('versionLabel');
+  try{
+    const response=await fetch(UPDATE_BUILD_INFO_URL,{cache:'no-store'});
+    if(!response.ok)throw new Error('Build info unavailable');
+    const info=await response.json();
+    label.textContent='GROUND ZERO · '+info.version+' · Build '+info.build+' · עודכן '+formatBuildDate(info.publishedAt);
+  }catch{label.textContent='GROUND ZERO · 0.5.0 · פרטי Build לא זמינים'}
+}
+function showUpdateAvailable(registration){
+  if(!registration.waiting||!navigator.serviceWorker.controller)return;
+  $('updateDetails').textContent='גרסה חדשה מוכנה. הגרסה המותקנת תוחלף רק לאחר אישורך.';
+  $('updateNotice').hidden=false;
+}
+async function initializeUpdates(){
+  await showInstalledBuild();
+  if(!('serviceWorker' in navigator))return;
+  const hadController=Boolean(navigator.serviceWorker.controller);
+  reloadAfterControllerChange=hadController;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!reloadAfterControllerChange)return;
+    reloadAfterControllerChange=false;
+    location.reload();
+  });
+  try{
+    updateRegistration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./'});
+    showUpdateAvailable(updateRegistration);
+    updateRegistration.addEventListener('updatefound',()=>{
+      const installing=updateRegistration.installing;
+      if(!installing)return;
+      installing.addEventListener('statechange',()=>{
+        if(installing.state==='installed')showUpdateAvailable(updateRegistration);
+      });
+    });
+    await updateRegistration.update();
+    showUpdateAvailable(updateRegistration);
+  }catch(error){console.warn('Update system could not initialize:',error)}
+}
+$('applyUpdateBtn').addEventListener('click',()=>{
+  if(!updateRegistration?.waiting)return;
+  $('applyUpdateBtn').disabled=true;
+  $('applyUpdateBtn').textContent='שומר ומעדכן…';
+  if(!save()){
+    $('applyUpdateBtn').disabled=false;
+    $('applyUpdateBtn').textContent='סיימתי – אפשר לעדכן';
+    alert('השמירה נכשלה. העדכון לא הופעל כדי להגן על העבודה שלך.');
+    return;
+  }
+  updateRegistration.waiting.postMessage({type:'SKIP_WAITING'});
+});
+initializeUpdates();
