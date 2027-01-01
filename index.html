@@ -202,13 +202,13 @@
       const byteLength=new TextEncoder().encode(scriptText).length;
       const hasInstallHandler=scriptText.includes("addEventListener('install'")||scriptText.includes('addEventListener("install"');
       const unresolvedPlaceholder=scriptText.includes('__BUILD_VERSION__');
-      const buildMatch=scriptText.match(/const\\s+BUILD_ID\\s*=\\s*['"]([^'"]+)['"]/);
+      const buildMatch=scriptText.match(/const\s+BUILD_ID\s*=\s*['"]([^'"]+)['"]/);
       const buildLabel=buildMatch?buildMatch[1]:'לא נמצא';
       const responseSummary='HTTP '+response.status+'; סוג תוכן '+contentType+'; גודל '+byteLength+' בתים; Build בקובץ '+buildLabel+'; כתובת סופית '+finalUrl;
       if(!response.ok)throw new Error('תשובת שרת לא תקינה. '+responseSummary);
       if(!/javascript|ecmascript/i.test(contentType))throw new Error('השרת החזיר סוג תוכן שאינו JavaScript. '+responseSummary);
       if(byteLength===0)throw new Error('קובץ Service Worker ריק. '+responseSummary);
-      if(/^\\s*(?:<!doctype\\s+html|<html\\b)/i.test(scriptText))throw new Error('הכתובת החזירה מסמך HTML במקום JavaScript. '+responseSummary);
+      if(/^\s*(?:<!doctype\s+html|<html\b)/i.test(scriptText))throw new Error('הכתובת החזירה מסמך HTML במקום JavaScript. '+responseSummary);
       if(!hasInstallHandler)throw new Error('לא נמצא מטפל install בקובץ Service Worker. '+responseSummary);
       if(unresolvedPlaceholder)throw new Error('נמצא מזהה Build שלא הוחלף (__BUILD_VERSION__). '+responseSummary);
       if(buildLabel==='לא נמצא')throw new Error('לא נמצא משתנה BUILD_ID בקובץ. '+responseSummary);
