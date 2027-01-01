@@ -120,6 +120,17 @@ self.addEventListener('fetch',event=>{
   // Only the application shell navigation may use the cached HTML fallback.
   // Requests to service-worker.js and other files must reach the network unchanged.
   if(request.mode==='navigate'&&url.pathname!==new URL(APP_BASE,self.location.origin).pathname)return;
+  // Build metadata must bypass the old worker cache so the running app can report the deployed build.
+  if(url.pathname===APP_BASE+'build-info.json'){
+    event.respondWith((async()=>{
+      try{return await fetch(request,{cache:'no-store'})}
+      catch{
+        const cache=await caches.open(CACHE_NAME);
+        return await cache.match(request)||Response.error();
+      }
+    })());
+    return;
+  }
   event.respondWith((async()=>{
     const rollback=await rollbackTarget();
     if(rollback){
