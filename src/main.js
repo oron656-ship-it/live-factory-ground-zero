@@ -32,8 +32,15 @@ window.addEventListener('unhandledrejection',event=>{
   showRuntimeError('פעולה פנימית נכשלה',event.reason?.message||String(event.reason||'שגיאה לא מזוהה'));
 });
 const appShell=$('appShell');
-// Temporarily hide the manual rotation control while native orientation layout is stabilized.
-$('rotateBtn').hidden=true;
+const rotateBtn=$('rotateBtn');
+rotateBtn.hidden=false;
+rotateBtn.addEventListener('click',()=>{
+  const rotated=appShell.classList.toggle('is-rotated');
+  appShell.classList.remove('is-native-landscape');
+  rotateBtn.textContent=rotated?'↻ חזרה לתצוגה רגילה':'↻ סיבוב לרוחב';
+  rotateBtn.setAttribute('aria-label',rotated?'חזרה לתצוגה רגילה':'סיבוב הממשק לרוחב');
+  scheduleResize();
+});
 const S={w:600,d:400,nx:121,nz:81,h:[],original:[],cols:6,rows:4,selected:null,levels:{},proposals:[],log:[],edit:false,tool:'raise',radius:18,strength:.8};
 const KEY='live-factory-ground-zero-v4';
 const base=(x,z)=>5+2.8*Math.sin(x/95)*Math.cos(z/83)+1.4*Math.sin((x+z)/47)+.6*Math.cos(z/29);
