@@ -30,6 +30,18 @@ jobs:
           sed -i "s/__BUILD_VERSION__/${BUILD_ID}/g" public/service-worker.js
           node --check public/service-worker.js
       - run: npm run build -- --base=/live-factory-ground-zero/ --manifest=manifest.json
+      - name: Ensure PWA update files are included in the Pages artifact
+        run: |
+          mkdir -p dist
+          cp public/service-worker.js dist/service-worker.js
+          cp public/build-info.json dist/build-info.json
+          test -s dist/service-worker.js
+          test -s dist/build-info.json
+          node --check dist/service-worker.js
+          if grep -q '__BUILD_VERSION__' dist/service-worker.js; then
+            echo "Service worker build placeholder was not replaced"
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
