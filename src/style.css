@@ -176,3 +176,98 @@ footer {
   height: var(--lf-layout-height, 100dvh);
   transform: none;
 }
+
+
+/* iOS viewport stabilization: use native orientation instead of rotating the app shell. */
+.app-shell {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell:not(.is-rotated) .layout {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .app-shell:not(.is-rotated) .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(230px, 34dvh) minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+
+  .app-shell:not(.is-rotated) .viewport {
+    grid-row: 1;
+    grid-column: 1;
+    min-height: 0;
+  }
+
+  .app-shell:not(.is-rotated) .panel {
+    grid-row: 2;
+    grid-column: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+/* Short landscape screens, including iPhones: reserve a fixed-width panel and
+   give the complete remaining viewport to the 3D scene. RTL places the panel on the right. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .app-shell:not(.is-rotated) .topbar {
+    height: 46px;
+    min-height: 46px;
+  }
+
+  .app-shell:not(.is-rotated) .layout {
+    display: grid;
+    grid-template-columns: minmax(230px, 28vw) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .app-shell:not(.is-rotated) .panel {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    border-top: 0;
+    border-left: 1px solid #273342;
+  }
+
+  .app-shell:not(.is-rotated) .viewport {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .app-shell:not(.is-rotated) footer {
+    min-height: 24px;
+    padding-block: 4px;
+  }
+
+  .app-shell:not(.is-rotated):has(.update-notice:not([hidden])) .layout {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* The old class is retained only for compatibility; it no longer applies a CSS rotation. */
+.app-shell.is-rotated {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+  transform-origin: initial !important;
+}
