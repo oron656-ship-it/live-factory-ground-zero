@@ -29,6 +29,9 @@
   const updateDetails=document.getElementById('updateDetails');
   const applyUpdateButton=document.getElementById('applyUpdateBtn');
   const APP_BUILD_ID=document.querySelector('meta[name="lf-build-id"]')?.content||'';
+  let publishedBuildDetected=false;
+  let publishedBuildNumber=null;
+  let publishedBuildDetectedAt='';
 
   function makeRecoveryPanel(){
     if(panel)return;
@@ -84,13 +87,20 @@
       inspectRegistration();
       if(worker.state==='installed')setTimeout(inspectRegistration,0);
       // Retry soon if the browser rejected the candidate worker.
-      if(worker.state==='redundant')scheduleUpdateCheck(15000);
+      if(worker.state==='redundant')scheduleUpdateCheck(5000);
     });
   }
   function inspectRegistration(){
     if(!registration)return;
     if(registration.waiting){showWaitingUpdate();return;}
     if(registration.installing){watchInstalling(registration.installing);return;}
+    if(publishedBuildDetected){
+      updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). הזיהוי בוצע בשעה '+publishedBuildDetectedAt+'. העדכון עדיין בהכנה; ממשיך לבדוק אוטומטית.';
+      updateNotice.hidden=false;
+      applyUpdateButton.disabled=true;
+      applyUpdateButton.textContent='העדכון עדיין בהכנה…';
+      return;
+    }
     updateNotice.hidden=true;
   }
   function requestRollback(reason,requireApprovedUpdate){
@@ -142,7 +152,7 @@
   let updateCheckInProgress=false;
   let updateRetryTimer=0;
   let firstUpdateRetry=true;
-  function scheduleUpdateCheck(delay=30000){
+  function scheduleUpdateCheck(delay=5000){
     if(updateRetryTimer)clearTimeout(updateRetryTimer);
     updateRetryTimer=setTimeout(function(){
       updateRetryTimer=0;
@@ -152,17 +162,17 @@
   async function checkForAvailableUpdate(){
     if(!registration)return;
     if(document.visibilityState==='hidden'){
-      scheduleUpdateCheck(15000);
+      scheduleUpdateCheck(5000);
       return;
     }
     if(updateCheckInProgress){
-      scheduleUpdateCheck(15000);
+      scheduleUpdateCheck(5000);
       return;
     }
     updateCheckInProgress=true;
     // Schedule the next attempt independently of the current network request.
     // A stalled Safari update() call must not permanently stop the retry loop.
-    scheduleUpdateCheck(15000);
+    scheduleUpdateCheck(5000);
     let timeoutId=0;
     try{
       // Check the published build metadata independently of Safari's service-worker cache.
@@ -171,11 +181,20 @@
           .then(response=>response.ok?response.json():null).catch(()=>null),
         new Promise(resolve=>setTimeout(()=>resolve(null),5000))
       ]);
-      if(publishedInfo?.buildId&&APP_BUILD_ID&&publishedInfo.buildId!==APP_BUILD_ID){
-        updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedInfo.build+'). העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
-        updateNotice.hidden=false;
-        applyUpdateButton.disabled=true;
-        applyUpdateButton.textContent='העדכון עדיין בהכנה…';
+      if(publishedInfo?.buildId&&APP_BUILD_ID){
+        if(publishedInfo.buildId!==APP_BUILD_ID){
+          if(!publishedBuildDetected)publishedBuildDetectedAt=new Date().toLocaleTimeString('he-IL');
+          publishedBuildDetected=true;
+          publishedBuildNumber=publishedInfo.build||publishedInfo.buildId;
+          updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). זוהתה בשעה '+publishedBuildDetectedAt+'. העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
+          updateNotice.hidden=false;
+          applyUpdateButton.disabled=true;
+          applyUpdateButton.textContent='העדכון עדיין בהכנה…';
+        }else{
+          publishedBuildDetected=false;
+          publishedBuildNumber=null;
+          publishedBuildDetectedAt='';
+        }
       }
       await Promise.race([
         registration.update(),
