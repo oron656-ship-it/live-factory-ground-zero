@@ -172,7 +172,10 @@
         new Promise(resolve=>setTimeout(()=>resolve(null),5000))
       ]);
       if(publishedInfo?.buildId&&APP_BUILD_ID&&publishedInfo.buildId!==APP_BUILD_ID){
-        updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedInfo.build+'). בודק ומכין את העדכון…';
+        updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedInfo.build+'). העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
+        updateNotice.hidden=false;
+        applyUpdateButton.disabled=true;
+        applyUpdateButton.textContent='העדכון עדיין בהכנה…';
       }
       await Promise.race([
         registration.update(),
