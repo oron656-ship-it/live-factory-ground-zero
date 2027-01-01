@@ -15,3 +15,6 @@ Browser-based early terrain-planning prototype for LIVE-FACTORY.
 - Export JSON backups regularly; browser storage may be cleared.
 
 This is a fresh reconstruction of the 0.4.0 prototype specification for browser deployment, not recovery of an earlier archive.
+
+## Release verification
+A documentation-only commit is used to trigger the next production build and verify in-app update detection. No application code, service-worker logic, or local user data is changed by this test.
