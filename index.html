@@ -34,6 +34,8 @@
   let publishedBuildDetected=false;
   let publishedBuildNumber=null;
   let publishedBuildDetectedAt='';
+  let serviceWorkerInstallState='טרם נבדק';
+  let serviceWorkerInstallError='';
 
   function makeRecoveryPanel(){
     if(panel)return;
@@ -106,21 +108,32 @@
     registration.waiting.postMessage({type:'SKIP_WAITING'});
   }
   function watchInstalling(worker){
-    if(!worker||worker.__lfWaitingUpdateWatch)return;
+    if(!worker)return;
+    serviceWorkerInstallState=worker.state||'מצב לא ידוע';
+    if(worker.__lfWaitingUpdateWatch)return;
     worker.__lfWaitingUpdateWatch=true;
     worker.addEventListener('statechange',function(){
+      serviceWorkerInstallState=worker.state||'מצב לא ידוע';
+      if(worker.state==='redundant')serviceWorkerInstallError='הדפדפן סימן את Service Worker כ-redundant לפני שהפך למוכן.';
       inspectRegistration();
       if(worker.state==='installed')setTimeout(inspectRegistration,0);
       // Retry soon if the browser rejected the candidate worker.
       if(worker.state==='redundant')scheduleUpdateCheck(5000);
     });
+    worker.addEventListener('error',function(event){
+      serviceWorkerInstallError=event.message||'שגיאה לא מפורטת בטעינת Service Worker';
+      serviceWorkerInstallState='שגיאה';
+      inspectRegistration();
+    });
   }
   function inspectRegistration(){
     if(!registration)return;
     if(registration.waiting){showWaitingUpdate();return;}
-    if(registration.installing){watchInstalling(registration.installing);return;}
+    if(registration.installing){watchInstalling(registration.installing);}
+    else if(!registration.waiting)serviceWorkerInstallState='אין Worker מתקין או ממתין';
     if(publishedBuildDetected){
-      updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). הזיהוי בוצע בשעה '+publishedBuildDetectedAt+'. העדכון עדיין בהכנה; ממשיך לבדוק אוטומטית.';
+      const installDetail=serviceWorkerInstallError?' פרטי כשל: '+serviceWorkerInstallError:' מצב ההתקנה: '+serviceWorkerInstallState+'.';
+      updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). הזיהוי בוצע בשעה '+publishedBuildDetectedAt+'. העדכון עדיין בהכנה;'+installDetail+' ממשיך לבדוק אוטומטית.';
       updateNotice.hidden=false;
       applyUpdateButton.disabled=true;
       applyUpdateButton.textContent='העדכון עדיין בהכנה…';
