@@ -24,7 +24,9 @@
 
 <script>
 (function(){
-  let ready=false, registration=null, panel=null, statusNode=null, recoveryButton=null, retryButton=null, reloadStarted=false;
+  let ready=false, registration=null, panel=null, statusNode=null, diagnosticsNode=null, recoveryButton=null, retryButton=null, rollbackButton=null, reloadStarted=false;
+  const startupStartedAt=Date.now();
+  let moduleLoadState='ממתין להתחלת טעינת קובץ האפליקציה';
   const updateNotice=document.getElementById('updateNotice');
   const updateDetails=document.getElementById('updateDetails');
   const applyUpdateButton=document.getElementById('applyUpdateBtn');
@@ -43,18 +45,41 @@
     Object.assign(card.style,{maxWidth:'560px',margin:'8vh auto',padding:'24px',border:'1px solid #40515f',borderRadius:'16px',background:'#151e27',boxShadow:'0 12px 40px #0008'});
     const title=document.createElement('h2');title.textContent='שחזור סביבת LIVE-FACTORY';
     statusNode=document.createElement('p');statusNode.textContent='האפליקציה לא סיימה להיטען.';
+    diagnosticsNode=document.createElement('pre');
+    Object.assign(diagnosticsNode.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:'12px',borderRadius:'8px',background:'#0c131a',color:'#c6d3df',fontSize:'12px',lineHeight:'1.5'});
     const note=document.createElement('p');note.textContent='הנתונים המקומיים לא נמחקים ולא מתאפסים בתהליך הזה.';
     recoveryButton=document.createElement('button');recoveryButton.type='button';recoveryButton.textContent='בדיקת עדכון בטוחה';
     Object.assign(recoveryButton.style,{display:'block',width:'100%',padding:'14px',marginTop:'18px',border:0,borderRadius:'10px',background:'#287a63',color:'#fff',fontSize:'16px',fontWeight:'700'});
+    rollbackButton=document.createElement('button');rollbackButton.type='button';rollbackButton.textContent='חזרה לגרסה הקודמת';
+    Object.assign(rollbackButton.style,{display:'block',width:'100%',padding:'12px',marginTop:'10px',border:'1px solid #b86b6b',borderRadius:'10px',background:'#382024',color:'#fff',fontSize:'15px'});
     retryButton=document.createElement('button');retryButton.type='button';retryButton.textContent='בדיקה חוזרת';
     Object.assign(retryButton.style,{display:'block',width:'100%',padding:'12px',marginTop:'10px',border:'1px solid #607080',borderRadius:'10px',background:'transparent',color:'#fff',fontSize:'15px'});
-    card.append(title,statusNode,note,recoveryButton,retryButton);panel.append(card);document.body.append(panel);
+    card.append(title,statusNode,diagnosticsNode,note,recoveryButton,rollbackButton,retryButton);panel.append(card);document.body.append(panel);
+    rollbackButton.addEventListener('click',function(){
+      if(!confirm('לחזור לגרסה הקודמת שנשמרה במטמון? הנתונים המקומיים לא יימחקו.'))return;
+      rollbackButton.disabled=true;rollbackButton.textContent='מבצע שחזור…';
+      if(!requestRollback('user-approved-startup-recovery',false)){rollbackButton.disabled=false;rollbackButton.textContent='חזרה לגרסה הקודמת';}
+    });
     recoveryButton.addEventListener('click',function(){if(registration&&registration.waiting)activateWaitingUpdate();else checkForUpdate();});
     retryButton.addEventListener('click',checkForUpdate);
   }
-  function showRecovery(message){
-    makeRecoveryPanel();statusNode.textContent=message;panel.style.display='block';
+  function updateDiagnostics(){
+    if(!diagnosticsNode)return;
+    const elapsed=Math.max(0,Math.floor((Date.now()-startupStartedAt)/1000));
+    diagnosticsNode.textContent='זמן מאז תחילת הטעינה: '+elapsed+' שניות\\nמצב קובץ האפליקציה: '+moduleLoadState+'\\nBuild פעיל: '+(APP_BUILD_ID||'לא זוהה')+'\\nדפדפן: '+navigator.userAgent;
   }
+  function showRecovery(message){
+    makeRecoveryPanel();statusNode.textContent=message;updateDiagnostics();panel.style.display='block';
+  }
+  setInterval(updateDiagnostics,1000);
+  document.addEventListener('load',function(event){
+    const target=event.target;
+    if(target&&target.tagName==='SCRIPT'&&target.type==='module')moduleLoadState='קובץ המודול נטען והסתיים';
+  },true);
+  document.addEventListener('error',function(event){
+    const target=event.target;
+    if(target&&target.tagName==='SCRIPT'&&target.type==='module')moduleLoadState='שגיאה בטעינת קובץ המודול: '+(target.src||'כתובת לא זמינה');
+  },true);
   function showWaitingUpdate(){
     if(!registration||!registration.waiting)return;
     updateDetails.textContent='גרסה חדשה נבדקה וממתינה. הגרסה המותקנת תוחלף רק לאחר אישורך.';
