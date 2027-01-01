@@ -82,6 +82,8 @@
     worker.addEventListener('statechange',function(){
       inspectRegistration();
       if(worker.state==='installed')setTimeout(inspectRegistration,0);
+      // Retry soon if the browser rejected the candidate worker.
+      if(worker.state==='redundant')scheduleUpdateCheck(15000);
     });
   }
   function inspectRegistration(){
@@ -137,6 +139,15 @@
     }finally{retryButton.disabled=false;recoveryButton.disabled=false;}
   }
   let updateCheckInProgress=false;
+  let updateRetryTimer=0;
+  let firstUpdateRetry=true;
+  function scheduleUpdateCheck(delay=30000){
+    if(updateRetryTimer)clearTimeout(updateRetryTimer);
+    updateRetryTimer=setTimeout(function(){
+      updateRetryTimer=0;
+      checkForAvailableUpdate();
+    },delay);
+  }
   async function checkForAvailableUpdate(){
     if(!registration||updateCheckInProgress||document.visibilityState==='hidden')return;
     updateCheckInProgress=true;
@@ -147,6 +158,10 @@
     }finally{
       updateCheckInProgress=false;
       inspectRegistration();
+      // Retry after 15 seconds once, then keep checking every 30 seconds.
+      const delay=firstUpdateRetry?15000:30000;
+      firstUpdateRetry=false;
+      scheduleUpdateCheck(delay);
     }
   }
   async function startUpdateManager(){
@@ -169,8 +184,7 @@
       });
       window.addEventListener('pageshow',checkForAvailableUpdate);
       window.addEventListener('focus',checkForAvailableUpdate);
-      window.setInterval(checkForAvailableUpdate,60*1000);
-
+      // Start immediately; subsequent checks are scheduled after each completed check.
       await checkForAvailableUpdate();
     }catch(error){console.warn('Update manager could not initialize:',error);}
   }
