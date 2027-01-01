@@ -47,7 +47,14 @@ async function main() {
 
   assert(/<script[^>]+type=["']module["']/i.test(html), 'The deployed HTML has no module entry point.');
   assert(/assets\//.test(html), 'The deployed HTML does not reference Vite production assets.');
-  assert(!/registration\.waiting\s*&&\s*navigator\.serviceWorker\.controller/.test(html), 'PWA update detection must not hide a waiting worker when no controller is present.');
+  assert(!html.includes('__BUILD_VERSION__'), 'The deployed HTML still contains the unresolved application build placeholder.');
+  assert(new RegExp('<meta[^>]+name=["\\']lf-build-id["\\'][^>]+content=["\\']' + info.buildId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  assert(/<script[^>]+type=["']module["']/i.test(html), 'The deployed HTML has no module entry point.');
+  assert(/assets\//.test(html), 'The deployed HTML does not reference Vite production assets.');
+  assert(!/registration\.waiting\s*&&\s*navigator\.serviceWorker\.controller/.test(html), 'PWA update detection must not hide a waiting worker when no controller is present.');') + '["\\']', 'i').test(html), 'The deployed HTML build ID does not match build-info.json.');
+  const moduleScript = html.match(/<script[^>]+type=["']module["'][^>]+src=["']([^"']+)["']/i);
+  assert(moduleScript && /\/assets\/[^/]+\\.js(?:\\?|$)/.test(moduleScript[1]), 'The deployed HTML does not point to a built Vite module asset.');
+  assert(!/\/src\/main\\.js(?:\\?|$)/.test(moduleScript[1]), 'The deployed HTML points to the unbuilt source module.');
+  assert(!/registration\\.waiting\\s*&&\\s*navigator\\.serviceWorker\\.controller/.test(html), 'PWA update detection must not hide a waiting worker when no controller is present.');
 
   const workerType = workerResponse.headers.get('content-type') || '';
   assert(/javascript|ecmascript/i.test(workerType), `Invalid service-worker content type: ${workerType || 'missing'}`);
