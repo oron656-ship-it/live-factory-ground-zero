@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f14"><title>LIVE-FACTORY · Ground Zero 0.5.0</title>
+<meta name="theme-color" content="#0b0f14"><meta name="lf-build-id" content="__BUILD_VERSION__"><title>LIVE-FACTORY · Ground Zero 0.5.0</title>
 </head>
 <body>
 <div id="appShell" class="app-shell">
@@ -28,6 +28,7 @@
   const updateNotice=document.getElementById('updateNotice');
   const updateDetails=document.getElementById('updateDetails');
   const applyUpdateButton=document.getElementById('applyUpdateBtn');
+  const APP_BUILD_ID=document.querySelector('meta[name="lf-build-id"]')?.content||'';
 
   function makeRecoveryPanel(){
     if(panel)return;
@@ -161,11 +162,18 @@
     updateCheckInProgress=true;
     // Schedule the next attempt independently of the current network request.
     // A stalled Safari update() call must not permanently stop the retry loop.
-    const delay=firstUpdateRetry?15000:30000;
-    firstUpdateRetry=false;
-    scheduleUpdateCheck(delay);
+    scheduleUpdateCheck(15000);
     let timeoutId=0;
     try{
+      // Check the published build metadata independently of Safari's service-worker cache.
+      const publishedInfo=await Promise.race([
+        fetch(new URL('./build-info.json',location.href),{cache:'no-store'})
+          .then(response=>response.ok?response.json():null).catch(()=>null),
+        new Promise(resolve=>setTimeout(()=>resolve(null),5000))
+      ]);
+      if(publishedInfo?.buildId&&APP_BUILD_ID&&publishedInfo.buildId!==APP_BUILD_ID){
+        updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedInfo.build+'). בודק ומכין את העדכון…';
+      }
       await Promise.race([
         registration.update(),
         new Promise((_,reject)=>{
