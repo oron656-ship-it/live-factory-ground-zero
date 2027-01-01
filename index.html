@@ -66,7 +66,7 @@
   function updateDiagnostics(){
     if(!diagnosticsNode)return;
     const elapsed=Math.max(0,Math.floor((Date.now()-startupStartedAt)/1000));
-    diagnosticsNode.textContent='זמן מאז תחילת הטעינה: '+elapsed+' שניות\\nמצב קובץ האפליקציה: '+moduleLoadState+'\\nBuild פעיל: '+(APP_BUILD_ID||'לא זוהה')+'\\nדפדפן: '+navigator.userAgent;
+    diagnosticsNode.textContent='זמן מאז תחילת הטעינה: '+elapsed+' שניות\nמצב קובץ האפליקציה: '+moduleLoadState+'\nBuild פעיל: '+(APP_BUILD_ID||'לא זוהה')+'\nדפדפן: '+navigator.userAgent;
   }
   function showRecovery(message){
     makeRecoveryPanel();statusNode.textContent=message;updateDiagnostics();panel.style.display='block';
@@ -141,7 +141,7 @@
         if(settled)return;
         settled=true;
         if(event.data&&event.data.ok){showRecovery('נמצאה גרסה קודמת שנשמרה. מחזיר אליה עכשיו…');location.reload();}
-        else showRecovery('לא ניתן לשחזר גרסה קודמת: '+(event.data&&event.data.reason||'לא נמצאה גרסה תקינה')+'. הנתונים המקומיים נשארים ללא שינוי.');
+        else{if(rollbackButton){rollbackButton.disabled=false;rollbackButton.textContent='חזרה לגרסה הקודמת';}showRecovery('לא ניתן לשחזר גרסה קודמת: '+(event.data&&event.data.reason||'לא נמצאה גרסה תקינה')+'. הנתונים המקומיים נשארים ללא שינוי.');}
       };
       controller.postMessage({type:'ROLLBACK',approved:true,reason:String(reason||'startup-recovery')},[channel.port2]);
       setTimeout(function(){if(!settled){settled=true;showRecovery('לא התקבלה תשובה ממנגנון השחזור. לא נמחקו נתונים. אפשר לנסות בדיקה חוזרת.');}},4000);
