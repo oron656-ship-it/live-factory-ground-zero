@@ -149,19 +149,35 @@
     },delay);
   }
   async function checkForAvailableUpdate(){
-    if(!registration||updateCheckInProgress||document.visibilityState==='hidden')return;
+    if(!registration)return;
+    if(document.visibilityState==='hidden'){
+      scheduleUpdateCheck(15000);
+      return;
+    }
+    if(updateCheckInProgress){
+      scheduleUpdateCheck(15000);
+      return;
+    }
     updateCheckInProgress=true;
+    // Schedule the next attempt independently of the current network request.
+    // A stalled Safari update() call must not permanently stop the retry loop.
+    const delay=firstUpdateRetry?15000:30000;
+    firstUpdateRetry=false;
+    scheduleUpdateCheck(delay);
+    let timeoutId=0;
     try{
-      await registration.update();
+      await Promise.race([
+        registration.update(),
+        new Promise((_,reject)=>{
+          timeoutId=setTimeout(()=>reject(new Error('Update check timed out after 12 seconds')),12000);
+        })
+      ]);
     }catch(error){
       console.warn('Background update check failed:',error);
     }finally{
+      if(timeoutId)clearTimeout(timeoutId);
       updateCheckInProgress=false;
       inspectRegistration();
-      // Retry after 15 seconds once, then keep checking every 30 seconds.
-      const delay=firstUpdateRetry?15000:30000;
-      firstUpdateRetry=false;
-      scheduleUpdateCheck(delay);
     }
   }
   async function startUpdateManager(){
