@@ -36,6 +36,7 @@
   let publishedBuildDetectedAt='';
   let serviceWorkerInstallState='טרם נבדק';
   let serviceWorkerInstallError='';
+  let publishedMetadataDiagnostic='טרם התקבלה תשובה מ-build-info.json';
 
   function makeRecoveryPanel(){
     if(panel)return;
@@ -133,7 +134,7 @@
     else if(!registration.waiting)serviceWorkerInstallState='אין Worker מתקין או ממתין';
     if(publishedBuildDetected){
       const installDetail=serviceWorkerInstallError?' פרטי כשל: '+serviceWorkerInstallError:' מצב ההתקנה: '+serviceWorkerInstallState+'.';
-      updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). הזיהוי בוצע בשעה '+publishedBuildDetectedAt+'. העדכון עדיין בהכנה;'+installDetail+' ממשיך לבדוק אוטומטית.';
+      updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). זוהתה בשעה '+publishedBuildDetectedAt+'. '+publishedMetadataDiagnostic+' '+installDetail+' ממשיך לבדוק אוטומטית.';
       updateNotice.hidden=false;
       applyUpdateButton.disabled=true;
       applyUpdateButton.textContent='העדכון עדיין בהכנה…';
@@ -213,18 +214,34 @@
     scheduleUpdateCheck(5000);
     let timeoutId=0;
     try{
-      // Check the published build metadata independently of Safari's service-worker cache.
-      const publishedInfo=await Promise.race([
-        fetch(new URL('./build-info.json',location.href),{cache:'no-store'})
-          .then(response=>response.ok?response.json():null).catch(()=>null),
-        new Promise(resolve=>setTimeout(()=>resolve(null),5000))
-      ]);
+      // Force a unique metadata URL so browser, proxy, and stale worker caches cannot reuse an older build record.
+      const metadataUrl=new URL('./build-info.json',location.href);
+      metadataUrl.searchParams.set('lf_check',String(Date.now()));
+      let metadataResult=null;
+      try{
+        metadataResult=await Promise.race([
+          fetch(metadataUrl.href,{cache:'no-store',headers:{'Cache-Control':'no-cache'}}).then(async response=>{
+            const receivedAt=new Date().toLocaleTimeString('he-IL');
+            const responseDate=response.headers.get('date')||'לא נמסר';
+            if(!response.ok)throw new Error('HTTP '+response.status+' '+response.statusText);
+            const body=await response.json();
+            if(!body||typeof body.buildId!=='string'||!body.buildId)throw new Error('תשובת JSON ללא buildId תקין');
+            publishedMetadataDiagnostic='תשובת שרת: build '+(body.build??'לא צוין')+', מזהה '+body.buildId+'. HTTP '+response.status+'. Date: '+responseDate+'. התקבל: '+receivedAt+'. URL עם מזהה בדיקה חד-פעמי.';
+            return body;
+          }),
+          new Promise((_,reject)=>setTimeout(()=>reject(new Error('פג זמן ההמתנה של 5 שניות לקבלת build-info.json')),5000))
+        ]);
+      }catch(metadataError){
+        publishedMetadataDiagnostic='כשל בקריאת build-info.json: '+(metadataError&&metadataError.message||String(metadataError))+'. זמן: '+new Date().toLocaleTimeString('he-IL')+'.';
+        console.warn('Published build metadata check failed:',metadataError);
+      }
+      const publishedInfo=metadataResult;
       if(publishedInfo?.buildId&&APP_BUILD_ID){
         if(publishedInfo.buildId!==APP_BUILD_ID){
           if(!publishedBuildDetected)publishedBuildDetectedAt=new Date().toLocaleTimeString('he-IL');
           publishedBuildDetected=true;
           publishedBuildNumber=publishedInfo.build||publishedInfo.buildId;
-          updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). זוהתה בשעה '+publishedBuildDetectedAt+'. העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
+          updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). מזהה השרת: '+publishedInfo.buildId+'. מזהה האפליקציה הפעילה: '+APP_BUILD_ID+'. '+publishedMetadataDiagnostic+' העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
           updateNotice.hidden=false;
           applyUpdateButton.disabled=true;
           applyUpdateButton.textContent='העדכון עדיין בהכנה…';
