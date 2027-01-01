@@ -50,16 +50,12 @@ function drawLevels(){levels.clear();for(const [key,y] of Object.entries(S.level
 function buildTerrain(){const g=new THREE.PlaneGeometry(S.w,S.d,S.nx-1,S.nz-1);g.rotateX(-Math.PI/2);const pos=g.attributes.position;let k=0,colors=[];for(let j=0;j<S.nz;j++)for(let i=0;i<S.nx;i++){const h=S.h[j][i];pos.setY(k++,h);const t=THREE.MathUtils.clamp((h+1)/13,0,1),c=new THREE.Color().setRGB(.18+t*.12,.34+t*.2,.2+t*.08);colors.push(c.r,c.g,c.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();if(terrain){scene.remove(terrain);terrain.geometry.dispose();terrain.material.dispose()}terrain=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));scene.add(terrain);drawGrid();drawZones();drawLevels();metrics()}
 function syncViewportMetrics(){
   const root=document.documentElement;
-  const viewport=window.visualViewport;
-  const useVisualViewport=viewport&&viewport.scale<=1.01;
-  const width=Math.max(1,Math.round(useVisualViewport&&viewport.width>0?viewport.width:window.innerWidth||root.clientWidth));
-  const height=Math.max(1,Math.round(useVisualViewport&&viewport.height>0?viewport.height:window.innerHeight||root.clientHeight));
-  const left=useVisualViewport?Math.round(viewport.offsetLeft||0):0;
-  const top=useVisualViewport?Math.round(viewport.offsetTop||0):0;
-  root.style.setProperty('--lf-vv-width',width+'px');
-  root.style.setProperty('--lf-vv-height',height+'px');
-  root.style.setProperty('--lf-vv-left',left+'px');
-  root.style.setProperty('--lf-vv-top',top+'px');
+  // Use the layout viewport for the fixed application shell. visualViewport can
+  // shrink or shift independently in iOS Safari when browser chrome or overlays move.
+  const width=Math.max(1,Math.round(root.clientWidth||window.innerWidth||0));
+  const height=Math.max(1,Math.round(root.clientHeight||window.innerHeight||0));
+  root.style.setProperty('--lf-layout-width',width+'px');
+  root.style.setProperty('--lf-layout-height',height+'px');
   const isLandscape=window.matchMedia?window.matchMedia('(orientation: landscape)').matches:width>=height;
   appShell.classList.toggle('is-native-landscape',appShell.classList.contains('is-rotated')&&isLandscape);
 }
