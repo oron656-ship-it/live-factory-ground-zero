@@ -162,6 +162,8 @@ window.addEventListener('pagehide',event=>{
   controls.dispose();renderer.dispose();
 });
 const UPDATE_BUILD_INFO_URL=new URL('./build-info.json',location.href);
+const APP_BUILD_ID=document.querySelector('meta[name="lf-build-id"]')?.content||'';
+const ACTIVE_BUILD=(APP_BUILD_ID.match(/build-(\\d+)$/)||[])[1]||'לא ידוע';
 function formatBuildDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'תאריך לא זמין':date.toLocaleString('he-IL')}
 async function showInstalledBuild(){
   const label=$('versionLabel');
@@ -169,8 +171,8 @@ async function showInstalledBuild(){
     const response=await fetch(UPDATE_BUILD_INFO_URL,{cache:'no-store'});
     if(!response.ok)throw new Error('Build info unavailable');
     const info=await response.json();
-    label.textContent='GROUND ZERO · '+info.version+' · Build '+info.build+' · עודכן '+formatBuildDate(info.publishedAt);
-  }catch{label.textContent='GROUND ZERO · 0.5.0 · פרטי Build לא זמינים'}
+    label.textContent='GROUND ZERO · '+info.version+' · פעיל '+ACTIVE_BUILD+' · בשרת '+info.build;
+  }catch{label.textContent='GROUND ZERO · 0.5.0 · פעיל '+ACTIVE_BUILD+' · פרטי שרת לא זמינים'}
 }
 showInstalledBuild();
 setTimeout(()=>{
