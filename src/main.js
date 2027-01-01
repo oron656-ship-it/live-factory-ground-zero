@@ -40,14 +40,29 @@ const base=(x,z)=>5+2.8*Math.sin(x/95)*Math.cos(z/83)+1.4*Math.sin((x+z)/47)+.6*
 function generate(){S.h=Array.from({length:S.nz},(_,j)=>Array.from({length:S.nx},(_,i)=>base((i/(S.nx-1)-.5)*S.w,(j/(S.nz-1)-.5)*S.d)));S.original=S.h.map(r=>r.slice())}generate();
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1219);
 const camera=new THREE.PerspectiveCamera(48,1,.1,3000);camera.position.set(420,390,500);
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});}catch(error){showRuntimeError('לא ניתן להפעיל תלת־ממד (WebGL)',error?.message||String(error));throw error;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));$('scene').append(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();showRuntimeError('חיבור התלת־ממד אבד','הדפדפן הפסיק את WebGL, בדרך כלל בגלל מגבלת זיכרון גרפי או איפוס של מנהל הגרפיקה. יש לרענן את הדף לאחר סגירת לשוניות כבדות.');});
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});}catch(error){showRuntimeError('לא ניתן להפעיל תלת־ממד (WebGL)',error?.message||String(error));throw error;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));$('scene').append(renderer.domElement);
+let webglContextLost=false,animationFrame=0,disposed=false;
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  webglContextLost=true;
+  stopAnimation();
+  showRuntimeError('חיבור התלת־ממד אבד','Safari איבד זמנית את חיבור הגרפיקה. האפליקציה תנסה לשחזר את התצוגה אוטומטית כשהדפדפן יחזיר את WebGL. אם השחזור לא יצליח, סגור לשוניות כבדות ונסה לרענן.');
+});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  if(disposed)return;
+  webglContextLost=false;
+  $('runtimeErrorPanel')?.remove();
+  scheduleResize();
+  startAnimation();
+});
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI*.48;
 scene.add(new THREE.HemisphereLight(0xc8e5ff,0x293323,2));const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(-250,450,200);scene.add(sun);
 let terrain,grid,outline;const zones=new THREE.Group(),levels=new THREE.Group();scene.add(zones,levels);
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
 function drawGrid(){if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose()}grid=new THREE.GridHelper(Math.max(S.w,S.d),Math.max(S.cols,S.rows)*10,0x718395,0x3b4b57);grid.scale.set(S.w/Math.max(S.w,S.d),1,S.d/Math.max(S.w,S.d));grid.position.y=-.2;scene.add(grid);if(outline){scene.remove(outline);outline.geometry.dispose();outline.material.dispose()}const pts=[[-S.w/2,0,-S.d/2],[S.w/2,0,-S.d/2],[S.w/2,0,S.d/2],[-S.w/2,0,S.d/2],[-S.w/2,0,-S.d/2]].map(p=>new THREE.Vector3(...p));outline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x9ad8c7}));scene.add(outline)}
-function drawZones(){zones.clear();const mat=new THREE.LineBasicMaterial({color:0x8ba1b3,transparent:true,opacity:.55});for(let c=1;c<S.cols;c++){let x=-S.w/2+c*S.w/S.cols;zones.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,1,-S.d/2),new THREE.Vector3(x,1,S.d/2)]),mat))}for(let r=1;r<S.rows;r++){let z=-S.d/2+r*S.d/S.rows;zones.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-S.w/2,1,z),new THREE.Vector3(S.w/2,1,z)]),mat))}}
-function drawLevels(){levels.clear();for(const [key,y] of Object.entries(S.levels)){const [c,r]=key.split('-').map(Number),x0=-S.w/2+c*S.w/S.cols,x1=x0+S.w/S.cols,z0=-S.d/2+r*S.d/S.rows,z1=z0+S.d/S.rows;const pts=[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[x0,y,z0]].map(p=>new THREE.Vector3(...p));levels.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffc66d})))}}
+function disposeGroupResources(group){const geometries=new Set(),materials=new Set();group.traverse(object=>{if(object.geometry)geometries.add(object.geometry);if(object.material){for(const material of Array.isArray(object.material)?object.material:[object.material])if(material)materials.add(material)}});group.clear();geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>material.dispose())}
+function drawZones(){disposeGroupResources(zones);const mat=new THREE.LineBasicMaterial({color:0x8ba1b3,transparent:true,opacity:.55});for(let c=1;c<S.cols;c++){let x=-S.w/2+c*S.w/S.cols;zones.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,1,-S.d/2),new THREE.Vector3(x,1,S.d/2)]),mat))}for(let r=1;r<S.rows;r++){let z=-S.d/2+r*S.d/S.rows;zones.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-S.w/2,1,z),new THREE.Vector3(S.w/2,1,z)]),mat))}}
+function drawLevels(){disposeGroupResources(levels);for(const [key,y] of Object.entries(S.levels)){const [c,r]=key.split('-').map(Number),x0=-S.w/2+c*S.w/S.cols,x1=x0+S.w/S.cols,z0=-S.d/2+r*S.d/S.rows,z1=z0+S.d/S.rows;const pts=[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[x0,y,z0]].map(p=>new THREE.Vector3(...p));levels.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffc66d})))}}
 function buildTerrain(){const g=new THREE.PlaneGeometry(S.w,S.d,S.nx-1,S.nz-1);g.rotateX(-Math.PI/2);const pos=g.attributes.position;let k=0,colors=[];for(let j=0;j<S.nz;j++)for(let i=0;i<S.nx;i++){const h=S.h[j][i];pos.setY(k++,h);const t=THREE.MathUtils.clamp((h+1)/13,0,1),c=new THREE.Color().setRGB(.18+t*.12,.34+t*.2,.2+t*.08);colors.push(c.r,c.g,c.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();if(terrain){scene.remove(terrain);terrain.geometry.dispose();terrain.material.dispose()}terrain=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));scene.add(terrain);drawGrid();drawZones();drawLevels();metrics()}
 function syncViewportMetrics(){
   const root=document.documentElement;
@@ -65,6 +80,7 @@ function resize(){
   if(!w||!h)return;
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
+  if(disposed||webglContextLost)return;
   renderer.setSize(w,h,false);
 }
 let resizeFrame=0;
@@ -85,7 +101,7 @@ window.addEventListener('resize',scheduleResize,{passive:true});
 window.addEventListener('orientationchange',scheduleResize,{passive:true});
 window.addEventListener('pageshow',scheduleResize);
 window.addEventListener('focus',scheduleResize);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleResize()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){scheduleResize();startAnimation()}else stopAnimation()});
 if(window.visualViewport){
   window.visualViewport.addEventListener('resize',scheduleResize,{passive:true});
   window.visualViewport.addEventListener('scroll',scheduleResize,{passive:true});
@@ -123,8 +139,28 @@ $('importBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=async 
 function renderLog(){$('decisionLog').replaceChildren(...S.log.map(t=>{const li=document.createElement('li');li.textContent=t;return li}))}
 function renderProposals(){$('proposals').replaceChildren(...S.proposals.map(p=>{const el=document.createElement('div');el.className='proposal';const title=document.createElement('b'),meta=document.createElement('small'),body=document.createElement('p');title.textContent=p.title;meta.textContent=p.domain+' · '+p.status;body.textContent=p.text;el.append(title,meta,body);if(p.status==='ממתינה'){const actions=document.createElement('div');actions.className='actions';for(const status of ['אושרה','נדחתה']){const b=document.createElement('button');b.textContent=status;b.onclick=()=>{p.status=status;S.log.unshift(new Date().toLocaleString('he-IL')+' — '+p.title+': '+status);renderProposals();renderLog();save()};actions.append(b)}el.append(actions)}return el}))}
 $('addProposal').onclick=()=>{const title=$('proposalTitle').value.trim(),text=$('proposalText').value.trim();if(!title||!text)return alert('יש למלא כותרת ותיאור');S.proposals.unshift({title,text,domain:$('domain').value,status:'ממתינה'});$('proposalTitle').value='';$('proposalText').value='';renderProposals();save()};
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
-window.addEventListener('pagehide',()=>{renderer.dispose();terrain?.geometry.dispose();terrain?.material.dispose();controls.dispose()});
+function animate(){
+  animationFrame=0;
+  if(disposed||webglContextLost||document.visibilityState!=='visible')return;
+  controls.update();
+  renderer.render(scene,camera);
+  animationFrame=requestAnimationFrame(animate);
+}
+function startAnimation(){if(disposed||webglContextLost||document.visibilityState!=='visible'||animationFrame)return;animationFrame=requestAnimationFrame(animate)}
+function stopAnimation(){if(animationFrame){cancelAnimationFrame(animationFrame);animationFrame=0}}
+startAnimation();
+window.addEventListener('pageshow',()=>{if(!webglContextLost){scheduleResize();startAnimation()}});
+window.addEventListener('pagehide',event=>{
+  stopAnimation();
+  if(event.persisted)return;
+  disposed=true;
+  sceneResizeObserver.disconnect();
+  terrain?.geometry.dispose();terrain?.material.dispose();
+  disposeGroupResources(zones);disposeGroupResources(levels);
+  if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose();grid=null}
+  if(outline){scene.remove(outline);outline.geometry.dispose();outline.material.dispose();outline=null}
+  controls.dispose();renderer.dispose();
+});
 const UPDATE_BUILD_INFO_URL=new URL('./build-info.json',location.href);
 function formatBuildDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'תאריך לא זמין':date.toLocaleString('he-IL')}
 async function showInstalledBuild(){
