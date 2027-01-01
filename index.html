@@ -167,7 +167,25 @@
   }
   window.__LF_REQUEST_UPDATE_ROLLBACK__=function(reason){return requestRollback(reason,true);};
   async function ensureRegistration(){
-    if(!registration)registration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./',updateViaCache:'none'});
+    const scriptUrl=new URL('./service-worker.js',location.href);
+    // Verify the exact same-origin worker endpoint before asking Safari to install it.
+    // This distinguishes HTTP/path/MIME failures from Service Worker registration failures.
+    try{
+      const probeUrl=new URL(scriptUrl.href);
+      probeUrl.searchParams.set('lf_probe',String(Date.now()));
+      const response=await fetch(probeUrl.href,{cache:'no-store'});
+      const contentType=response.headers.get('content-type')||'לא נמסר';
+      const scriptText=await response.text();
+      if(!response.ok)throw new Error('HTTP '+response.status+' '+response.statusText);
+      if(!/javascript|ecmascript/i.test(contentType))throw new Error('סוג תוכן לא תקין: '+contentType);
+      if(!scriptText.includes("addEventListener('install'")||scriptText.includes('__BUILD_VERSION__'))throw new Error('תוכן Service Worker חסר או מכיל מזהה Build שלא הוחלף');
+    }catch(error){
+      throw new Error('בדיקת קובץ Service Worker נכשלה בכתובת '+scriptUrl.href+': '+(error&&error.message||String(error)));
+    }
+    if(!registration){
+      try{registration=await navigator.serviceWorker.register(scriptUrl,{scope:'./',updateViaCache:'none'});}
+      catch(error){throw new Error('Safari נכשל ברישום Service Worker: '+(error&&error.name?error.name+' — ':'')+(error&&error.message||String(error)));}
+    }
     return registration;
   }
   async function checkForUpdate(){
