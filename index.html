@@ -115,7 +115,7 @@
   }
   window.__LF_REQUEST_UPDATE_ROLLBACK__=function(reason){return requestRollback(reason,true);};
   async function ensureRegistration(){
-    if(!registration)registration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./'});
+    if(!registration)registration=await navigator.serviceWorker.register(new URL('./service-worker.js',location.href),{scope:'./',updateViaCache:'none'});
     return registration;
   }
   async function checkForUpdate(){
@@ -169,7 +169,7 @@
       });
       window.addEventListener('pageshow',checkForAvailableUpdate);
       window.addEventListener('focus',checkForAvailableUpdate);
-      window.setInterval(checkForAvailableUpdate,3*60*1000);
+      window.setInterval(checkForAvailableUpdate,60*1000);
 
       await checkForAvailableUpdate();
     }catch(error){console.warn('Update manager could not initialize:',error);}
