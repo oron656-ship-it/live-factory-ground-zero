@@ -19,7 +19,7 @@
 <section class="group"><h2>צוות הנדסי ויומן החלטות</h2><p class="muted">הצוות מציע ומתריע בלבד. רק המשתמש מאשר החלטות.</p><select id="domain"><option>תכנון אזרחי וגיאוטכני</option><option>ניקוז וניהול נגר</option><option>מים וביוב</option><option>חשמל ותקשורת</option><option>תשתיות תהליך</option><option>תיאום תכנון</option></select><input id="proposalTitle" placeholder="כותרת הצעה"><textarea id="proposalText" rows="3" placeholder="תיאור ההצעה והסיכונים"></textarea><button id="addProposal">הוספת הצעה לבדיקה</button><div id="proposals"></div><h3>יומן החלטות</h3><ol id="decisionLog"></ol></section>
 </aside>
 <section class="viewport"><div class="viewportHint">גרור לסיבוב · גלגלת/צביטה להתקרבות · בחר אזור ברשת</div><div id="scene"></div><div class="legend"><span>קרקע טופוגרפית להדגמה בלבד</span><span id="modeLabel">מצב ניווט</span></div></section>
-</main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה.</footer>
+</main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה. <span id="updateStatus" aria-live="polite">בדיקת עדכונים: ממתינה</span></footer>
 </div>
 
 <script>
@@ -37,6 +37,8 @@
   let serviceWorkerInstallState='טרם נבדק';
   let serviceWorkerInstallError='';
   let publishedMetadataDiagnostic='טרם התקבלה תשובה מ-build-info.json';
+  const updateStatusNode=document.getElementById('updateStatus');
+  function setUpdateStatus(message){if(updateStatusNode)updateStatusNode.textContent='בדיקת עדכונים: '+message;}
 
   function makeRecoveryPanel(){
     if(panel)return;
@@ -111,10 +113,12 @@
   function watchInstalling(worker){
     if(!worker)return;
     serviceWorkerInstallState=worker.state||'מצב לא ידוע';
+    setUpdateStatus('Service Worker בהתקנה: '+serviceWorkerInstallState);
     if(worker.__lfWaitingUpdateWatch)return;
     worker.__lfWaitingUpdateWatch=true;
     worker.addEventListener('statechange',function(){
       serviceWorkerInstallState=worker.state||'מצב לא ידוע';
+      setUpdateStatus('מצב התקנת Service Worker: '+serviceWorkerInstallState);
       if(worker.state==='redundant')serviceWorkerInstallError='הדפדפן סימן את Service Worker כ-redundant לפני שהפך למוכן.';
       inspectRegistration();
       if(worker.state==='installed')setTimeout(inspectRegistration,0);
@@ -124,6 +128,7 @@
     worker.addEventListener('error',function(event){
       serviceWorkerInstallError=event.message||'שגיאה לא מפורטת בטעינת Service Worker';
       serviceWorkerInstallState='שגיאה';
+      setUpdateStatus('שגיאת התקנת Service Worker: '+serviceWorkerInstallError);
       inspectRegistration();
     });
   }
@@ -179,12 +184,15 @@
       if(!response.ok)throw new Error('HTTP '+response.status+' '+response.statusText);
       if(!/javascript|ecmascript/i.test(contentType))throw new Error('סוג תוכן לא תקין: '+contentType);
       if(!scriptText.includes("addEventListener('install'")||scriptText.includes('__BUILD_VERSION__'))throw new Error('תוכן Service Worker חסר או מכיל מזהה Build שלא הוחלף');
+      setUpdateStatus('קובץ Service Worker תקין; רישום מול Safari…');
     }catch(error){
-      throw new Error('בדיקת קובץ Service Worker נכשלה בכתובת '+scriptUrl.href+': '+(error&&error.message||String(error)));
+      const detail=error&&error.message||String(error);
+      setUpdateStatus('כשל בבדיקת Service Worker: '+detail);
+      throw new Error('בדיקת קובץ Service Worker נכשלה בכתובת '+scriptUrl.href+': '+detail);
     }
     if(!registration){
-      try{registration=await navigator.serviceWorker.register(scriptUrl,{scope:'./',updateViaCache:'none'});}
-      catch(error){throw new Error('Safari נכשל ברישום Service Worker: '+(error&&error.name?error.name+' — ':'')+(error&&error.message||String(error)));}
+      try{registration=await navigator.serviceWorker.register(scriptUrl,{scope:'./',updateViaCache:'none'});setUpdateStatus('Service Worker נרשם; בודק גרסה בשרת…');}
+      catch(error){const detail=(error&&error.name?error.name+' — ':'')+(error&&error.message||String(error));setUpdateStatus('כשל ברישום Service Worker: '+detail);throw new Error('Safari נכשל ברישום Service Worker: '+detail);}
     }
     return registration;
   }
@@ -245,12 +253,14 @@
             const body=await response.json();
             if(!body||typeof body.buildId!=='string'||!body.buildId)throw new Error('תשובת JSON ללא buildId תקין');
             publishedMetadataDiagnostic='תשובת שרת: build '+(body.build??'לא צוין')+', מזהה '+body.buildId+'. HTTP '+response.status+'. Date: '+responseDate+'. התקבל: '+receivedAt+'. URL עם מזהה בדיקה חד-פעמי.';
+            setUpdateStatus('השרת השיב Build '+(body.build??body.buildId)+'; האפליקציה הפעילה '+(APP_BUILD_ID||'לא ידוע')+'.');
             return body;
           }),
           new Promise((_,reject)=>setTimeout(()=>reject(new Error('פג זמן ההמתנה של 5 שניות לקבלת build-info.json')),5000))
         ]);
       }catch(metadataError){
         publishedMetadataDiagnostic='כשל בקריאת build-info.json: '+(metadataError&&metadataError.message||String(metadataError))+'. זמן: '+new Date().toLocaleTimeString('he-IL')+'.';
+        setUpdateStatus('כשל בקריאת build-info.json: '+(metadataError&&metadataError.message||String(metadataError)));
         console.warn('Published build metadata check failed:',metadataError);
       }
       const publishedInfo=metadataResult;
@@ -259,12 +269,14 @@
           if(!publishedBuildDetected)publishedBuildDetectedAt=new Date().toLocaleTimeString('he-IL');
           publishedBuildDetected=true;
           publishedBuildNumber=publishedInfo.build||publishedInfo.buildId;
+          setUpdateStatus('נמצא Build חדש '+publishedBuildNumber+'; ממתין להכנת Service Worker.');
           updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). מזהה השרת: '+publishedInfo.buildId+'. מזהה האפליקציה הפעילה: '+APP_BUILD_ID+'. '+publishedMetadataDiagnostic+' העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
           updateNotice.hidden=false;
           applyUpdateButton.disabled=true;
           applyUpdateButton.textContent='העדכון עדיין בהכנה…';
         }else{
           publishedBuildDetected=false;
+          setUpdateStatus('השרת והאפליקציה באותה גרסה ('+publishedInfo.buildId+').');
           publishedBuildNumber=null;
           publishedBuildDetectedAt='';
         }
@@ -276,6 +288,7 @@
         })
       ]);
     }catch(error){
+      setUpdateStatus('בדיקת עדכון נכשלה: '+(error&&error.message||String(error)));
       console.warn('Background update check failed:',error);
     }finally{
       if(timeoutId)clearTimeout(timeoutId);
@@ -317,6 +330,7 @@
       // Start immediately; subsequent checks are scheduled after each completed check.
       await checkForAvailableUpdate();
     }catch(error){
+      setUpdateStatus('האתחול נכשל; ניסיון חוזר בעוד 5 שניות: '+(error&&error.message||String(error)));
       console.warn('Update manager could not initialize; retrying in 5 seconds:',error);
       scheduleUpdateManagerRetry();
     }finally{
