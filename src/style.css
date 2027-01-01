@@ -157,3 +157,22 @@ footer {
   height: var(--lf-vv-height, 100dvh);
   transform: none;
 }
+
+/* Keep the software-rotated app aligned to the stable layout viewport.
+   visualViewport offsets are intentionally excluded: iOS Safari may report
+   transient values there after returning from another app or screen. */
+.app-shell.is-rotated {
+  top: 0;
+  left: var(--lf-layout-width, 100vw);
+  width: var(--lf-layout-height, 100dvh);
+  height: var(--lf-layout-width, 100vw);
+  transform-origin: top left;
+}
+
+.app-shell.is-rotated.is-native-landscape {
+  top: 0;
+  left: 0;
+  width: var(--lf-layout-width, 100vw);
+  height: var(--lf-layout-height, 100dvh);
+  transform: none;
+}
