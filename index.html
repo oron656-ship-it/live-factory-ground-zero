@@ -7,7 +7,7 @@
 <body>
 <div id="appShell" class="app-shell">
 <header class="topbar"><div><strong>LIVE-FACTORY</strong><span id="versionLabel">GROUND ZERO · 0.5.0 · טוען פרטי גרסה…</span></div><span id="saveState">מוכן</span><button id="rotateBtn" class="rotate-btn" type="button" aria-label="סיבוב הממשק לרוחב">↻ סיבוב לרוחב</button></header>
-<div id="updateNotice" class="update-notice" role="status" hidden><div><strong>עדכון חדש זמין</strong><span id="updateDetails">גרסה חדשה מוכנה להתקנה.</span></div><button id="applyUpdateBtn" type="button">סיימתי – אפשר לעדכן</button></div>
+<div id="updateNotice" class="update-notice" role="status" hidden><div><strong>עדכון חדש זמין</strong><span id="updateDetails">העדכון יותקן אוטומטית כשהאפליקציה תהיה במצב בטוח.</span></div></div><button id="applyUpdateBtn" type="button">סיימתי – אפשר לעדכן</button></div>
 <main class="layout">
 <aside class="panel">
 <h1>תכנון שטח המפעל</h1><p class="muted">סביבת בדיקה ראשונית לתכנון טופוגרפי</p>
@@ -29,7 +29,13 @@
   let moduleLoadState='ממתין להתחלת טעינת קובץ האפליקציה';
   const updateNotice=document.getElementById('updateNotice');
   const updateDetails=document.getElementById('updateDetails');
-  const applyUpdateButton=document.getElementById('applyUpdateBtn');
+  const applyUpdateButton=null;
+  let lastUserActivity=Date.now(),autoUpdateTimer=0,autoActivationStarted=false,updateActivationInProgress=false;
+  const SAFE_IDLE_MS=30000;
+  function markUserActivity(){lastUserActivity=Date.now();scheduleAutoUpdateCheck(SAFE_IDLE_MS);}
+  function scheduleAutoUpdateCheck(delay=1000){if(autoUpdateTimer)clearTimeout(autoUpdateTimer);autoUpdateTimer=setTimeout(()=>{autoUpdateTimer=0;maybeAutoActivateUpdate();},delay);}
+  ['pointerdown','pointerup','click','keydown','input','change','touchstart'].forEach(type=>document.addEventListener(type,markUserActivity,{capture:true,passive:true}));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lastUserActivity=Date.now();scheduleAutoUpdateCheck(SAFE_IDLE_MS);}else if(autoUpdateTimer){clearTimeout(autoUpdateTimer);autoUpdateTimer=0;}});
   const APP_BUILD_ID=document.querySelector('meta[name="lf-build-id"]')?.content||'';
   let publishedBuildDetected=false;
   let publishedBuildNumber=null;
@@ -87,29 +93,40 @@
   },true);
   function showWaitingUpdate(){
     if(!registration||!registration.waiting)return;
-    updateDetails.textContent='גרסה חדשה נבדקה וממתינה. הגרסה המותקנת תוחלף רק לאחר אישורך.';
+    updateDetails.textContent='הגרסה החדשה מוכנה. היא תותקן אוטומטית לאחר 30 שניות ללא פעילות, כשהאפליקציה פתוחה ואין פעולה בתהליך.';
     updateNotice.hidden=false;
-    applyUpdateButton.disabled=false;
-    applyUpdateButton.textContent='סיימתי – אפשר לעדכן';
+    scheduleAutoUpdateCheck();
     if(recoveryButton&&!ready){recoveryButton.disabled=false;recoveryButton.textContent='התקנת גרסה שנבדקה';}
   }
-  function activateWaitingUpdate(){
-    if(!registration||!registration.waiting)return;
+  function activateWaitingUpdate(automatic=false){
+    if(!registration||!registration.waiting||updateActivationInProgress)return false;
+    if(automatic&&(document.visibilityState!=='visible'||!ready||window.__LF_UPDATE_BUSY__===true||Date.now()-lastUserActivity<SAFE_IDLE_MS))return false;
     const saveBeforeUpdate=window.__LF_SAVE_BEFORE_UPDATE__;
-    if(typeof saveBeforeUpdate==='function'&&!saveBeforeUpdate()){
-      alert('השמירה לא הושלמה. העדכון לא הופעל כדי להגן על העבודה שלך.');
-      return;
-    }
-    if(typeof saveBeforeUpdate!=='function'&&ready){
-      alert('לא ניתן לאמת את השמירה. העדכון לא הופעל.');
-      return;
+    if(typeof saveBeforeUpdate!=='function'){
+      if(automatic){setUpdateStatus('העדכון ממתין: לא נמצאה פונקציית שמירה מאומתת.');scheduleAutoUpdateCheck(5000);return false;}
+      if(ready){alert('לא ניתן לאמת את השמירה. העדכון לא הופעל.');return false;}
+    }else if(!saveBeforeUpdate()){
+      if(automatic){setUpdateStatus('השמירה לא הצליחה; העדכון ממתין וינסה שוב.');scheduleAutoUpdateCheck(5000);return false;}
+      alert('השמירה לא הושלמה. העדכון לא הופעל כדי להגן על העבודה שלך.');return false;
     }
     try{sessionStorage.setItem('lf-update-activation-pending','1');}
-    catch{alert('לא ניתן להפעיל עדכון בבטחה כי האחסון הזמני אינו זמין. העדכון לא הופעל.');return;}
+    catch{if(automatic){setUpdateStatus('האחסון הזמני אינו זמין; העדכון ממתין.');scheduleAutoUpdateCheck(5000);return false;}alert('לא ניתן להפעיל עדכון בבטחה כי האחסון הזמני אינו זמין. העדכון לא הופעל.');return false;}
+    updateActivationInProgress=true;
     if(recoveryButton){recoveryButton.disabled=true;recoveryButton.textContent='מפעיל גרסה שנבדקה…';}
-    if(applyUpdateButton){applyUpdateButton.disabled=true;applyUpdateButton.textContent='מפעיל עדכון…';}
+    setUpdateStatus('השמירה אומתה; מפעיל את הגרסה החדשה…');
     registration.waiting.postMessage({type:'SKIP_WAITING'});
+    return true;
   }
+  function maybeAutoActivateUpdate(){
+    if(autoActivationStarted||updateActivationInProgress||!registration||!registration.waiting)return;
+    if(document.visibilityState!=='visible')return;
+    if(!ready||window.__LF_UPDATE_BUSY__===true){scheduleAutoUpdateCheck(1000);return;}
+    const idleFor=Date.now()-lastUserActivity;
+    if(idleFor<SAFE_IDLE_MS){scheduleAutoUpdateCheck(SAFE_IDLE_MS-idleFor);return;}
+    autoActivationStarted=true;
+    if(!activateWaitingUpdate(true))autoActivationStarted=false;
+  }
+
   function watchInstalling(worker){
     if(!worker)return;
     serviceWorkerInstallState=worker.state||'מצב לא ידוע';
@@ -141,11 +158,11 @@
       const installDetail=serviceWorkerInstallError?' פרטי כשל: '+serviceWorkerInstallError:' מצב ההתקנה: '+serviceWorkerInstallState+'.';
       updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). זוהתה בשעה '+publishedBuildDetectedAt+'. '+publishedMetadataDiagnostic+' '+installDetail+' ממשיך לבדוק אוטומטית.';
       updateNotice.hidden=false;
-      applyUpdateButton.disabled=true;
-      applyUpdateButton.textContent='העדכון עדיין בהכנה…';
+      scheduleAutoUpdateCheck();
       return;
     }
     updateNotice.hidden=true;
+    if(autoUpdateTimer){clearTimeout(autoUpdateTimer);autoUpdateTimer=0;}
   }
   function requestRollback(reason,requireApprovedUpdate){
     try{
@@ -283,8 +300,7 @@
           setUpdateStatus('נמצא Build חדש '+publishedBuildNumber+'; ממתין להכנת Service Worker.');
           updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). מזהה השרת: '+publishedInfo.buildId+'. מזהה האפליקציה הפעילה: '+APP_BUILD_ID+'. '+publishedMetadataDiagnostic+' העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
           updateNotice.hidden=false;
-          applyUpdateButton.disabled=true;
-          applyUpdateButton.textContent='העדכון עדיין בהכנה…';
+          scheduleAutoUpdateCheck();
         }else{
           publishedBuildDetected=false;
           setUpdateStatus('השרת והאפליקציה באותה גרסה ('+publishedInfo.buildId+').');
@@ -348,7 +364,7 @@
       updateManagerStarting=false;
     }
   }
-  applyUpdateButton.addEventListener('click',activateWaitingUpdate);
+
   if(navigator.serviceWorker){
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(reloadStarted)return;
@@ -356,7 +372,7 @@
       location.reload();
     });
   }
-  window.addEventListener('lf-app-ready',function(){ready=true;});
+  window.addEventListener('lf-app-ready',function(){ready=true;scheduleAutoUpdateCheck();});
   startUpdateManager();
   setTimeout(function(){
     if(ready||window.__LF_APP_READY__)return;
