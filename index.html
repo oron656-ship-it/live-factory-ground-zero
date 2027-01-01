@@ -283,13 +283,24 @@
       inspectRegistration();
     }
   }
+  let updateManagerInitialized=false;
+  let updateManagerStarting=false;
+  let updateManagerRetryTimer=0;
+  function scheduleUpdateManagerRetry(){
+    if(updateManagerInitialized||updateManagerRetryTimer)return;
+    updateManagerRetryTimer=setTimeout(function(){
+      updateManagerRetryTimer=0;
+      startUpdateManager();
+    },5000);
+  }
   async function startUpdateManager(){
-    if(!('serviceWorker' in navigator))return;
+    if(!('serviceWorker' in navigator)||updateManagerInitialized||updateManagerStarting)return;
+    updateManagerStarting=true;
     try{
       await ensureRegistration();
-      // Attach to an already-running install as well as future updatefound events.
-      // Otherwise an install that began before this page attached its listener can
-      // finish without the in-app update notice being shown until the next reload.
+      if(updateManagerInitialized)return;
+      updateManagerInitialized=true;
+      // Attach once to an already-running install and future updatefound events.
       registration.addEventListener('updatefound',function(){
         watchInstalling(registration.installing);
         inspectRegistration();
@@ -305,7 +316,12 @@
       window.addEventListener('focus',checkForAvailableUpdate);
       // Start immediately; subsequent checks are scheduled after each completed check.
       await checkForAvailableUpdate();
-    }catch(error){console.warn('Update manager could not initialize:',error);}
+    }catch(error){
+      console.warn('Update manager could not initialize; retrying in 5 seconds:',error);
+      scheduleUpdateManagerRetry();
+    }finally{
+      updateManagerStarting=false;
+    }
   }
   applyUpdateButton.addEventListener('click',activateWaitingUpdate);
   if(navigator.serviceWorker){
