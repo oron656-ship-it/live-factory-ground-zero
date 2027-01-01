@@ -163,7 +163,7 @@ window.addEventListener('pagehide',event=>{
 });
 const UPDATE_BUILD_INFO_URL=new URL('./build-info.json',location.href);
 const APP_BUILD_ID=document.querySelector('meta[name="lf-build-id"]')?.content||'';
-const ACTIVE_BUILD=(APP_BUILD_ID.match(/build-(\\d+)$/)||[])[1]||'לא ידוע';
+const ACTIVE_BUILD=APP_BUILD_ID.split('-').pop()||'לא ידוע';
 function formatBuildDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'תאריך לא זמין':date.toLocaleString('he-IL')}
 async function showInstalledBuild(){
   const label=$('versionLabel');
