@@ -78,20 +78,21 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 // In portrait the shell is rotated 90deg in software; swap pointer axes so
 // dragging/pinching follow the landscape view the user actually sees.
 const portraitQuery=window.matchMedia('(orientation: portrait)');
-// Manual rotate button: works inside the app even with iPhone rotation lock
-// on, so the user never needs Control Center. In portrait the shell is
-// software-rotated by default; the button toggles back to upright and again.
-// In true landscape there is no second rotation.
+// Manual rotate button: the app opens upright in portrait. One tap rotates
+// the shell to landscape in software, inside the app, even with iPhone
+// rotation lock on, so the user never needs Control Center. After rotating
+// there is no return-to-portrait button at all: the button disappears and
+// nothing toggles back. In true landscape there is no second rotation and
+// no rotate button.
 const rotateBtn=$('rotateBtn');
-const isSoftwareRotated=()=>portraitQuery.matches&&!appShell.classList.contains('rotate-off');
+const isSoftwareRotated=()=>portraitQuery.matches&&appShell.classList.contains('rotate-on');
 function syncRotateBtn(){
-  const rotated=isSoftwareRotated();
-  rotateBtn.textContent=rotated?'↻ חזרה לתצוגה רגילה':'↻ סיבוב לרוחב';
-  rotateBtn.setAttribute('aria-label',rotated?'חזרה לתצוגה רגילה':'סיבוב הממשק לרוחב');
-  rotateBtn.setAttribute('aria-pressed',String(rotated));
+  rotateBtn.hidden=isSoftwareRotated()||!portraitQuery.matches;
+  rotateBtn.textContent='↻ סיבוב לרוחב';
+  rotateBtn.setAttribute('aria-label','סיבוב הממשק לרוחב');
 }
 rotateBtn.addEventListener('click',()=>{
-  appShell.classList.toggle('rotate-off');
+  appShell.classList.add('rotate-on');
   syncRotateBtn();
   scheduleResize();
   // Reframe after the shell settles so the whole lot stays inside the
@@ -367,10 +368,10 @@ async function showInstalledBuild(){
     const response=await fetch(UPDATE_BUILD_INFO_URL,{cache:'no-store'});
     if(!response.ok)throw new Error('Build info unavailable');
     const info=await response.json();
-    label.textContent='GROUND ZERO · 0.5.2 · פעיל '+ACTIVE_BUILD+' · בשרת '+info.build;
+    label.textContent='GROUND ZERO · 0.5.3 · פעיל '+ACTIVE_BUILD+' · בשרת '+info.build;
     const status=$('updateStatus');
     if(status&&String(info.build)===ACTIVE_BUILD&&/ממתינה|בודק/.test(status.textContent))status.textContent='בדיקת עדכונים: השרת והאפליקציה באותה גרסה.';
-  }catch{label.textContent='GROUND ZERO · 0.5.2 · פעיל '+ACTIVE_BUILD+' · פרטי שרת לא זמינים'}
+  }catch{label.textContent='GROUND ZERO · 0.5.3 · פעיל '+ACTIVE_BUILD+' · פרטי שרת לא זמינים'}
 }
 showInstalledBuild();
 setTimeout(()=>{

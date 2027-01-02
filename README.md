@@ -1,4 +1,4 @@
-# LIVE-FACTORY Ground Zero 0.5.2
+# LIVE-FACTORY Ground Zero 0.5.3
 
 Browser-based early terrain-planning prototype for LIVE-FACTORY.
 

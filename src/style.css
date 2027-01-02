@@ -1,4 +1,4 @@
-/* LIVE-FACTORY Ground Zero 0.5.2 — consolidated screen fix.
+/* LIVE-FACTORY Ground Zero 0.5.3 — consolidated screen fix.
    Palette unchanged from 0.5.0. Layout: full-screen terrain under a top bar,
    floating collapsed panel, software landscape only in portrait. */
 :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#e8edf4;background:#0b0f14}
@@ -9,16 +9,29 @@ body,.app-shell,button,.viewportHint,.legend,footer{user-select:none;-webkit-use
 input,textarea,select{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 
 .app-shell{position:fixed;top:0;left:0;width:100dvw;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#0b0f14;transform-origin:top left}
-/* Always landscape: in a portrait viewport rotate the whole shell in software,
-   so rotation lock / Control Center are never needed. Scoped to portrait only —
-   a true landscape viewport is never rotated a second time. */
+/* Manual landscape: the app opens upright in portrait. One tap on the rotate
+   button rotates the whole shell in software (scoped to portrait only, so a
+   true landscape viewport is never rotated a second time and rotation lock /
+   Control Center are never needed). After rotating there is no return-to-
+   portrait button at all: the rotate button disappears. */
 @media (orientation:portrait){
-  .app-shell:not(.rotate-off){width:100dvh;height:100dvw;left:100dvw;transform:rotate(90deg)}
-  /* Upright portrait (manual rotate off): keep every top-bar control inside
-     the narrow screen without overlapping the ready label. */
-  .app-shell.rotate-off .brand span{display:none}
-  .app-shell.rotate-off .topbar{gap:6px;padding:0 6px}
-  .app-shell.rotate-off .topbar button{padding:8px 7px;font-size:12px}
+  .app-shell.rotate-on{width:100dvh;height:100dvw;left:100dvw;transform:rotate(90deg)}
+  .app-shell.rotate-on #rotateBtn{display:none}
+  /* Upright portrait (before the tap): two small top-bar rows so the version
+     label is visible here too, every control stays inside the narrow screen,
+     and the ready label has clear space beside the rotate button. */
+  .app-shell:not(.rotate-on) .topbar{height:auto;min-height:52px;flex-wrap:wrap;gap:6px 8px;padding:6px 8px}
+  .app-shell:not(.rotate-on) .brand{flex:1 1 calc(100% - 76px);flex-direction:column;align-items:flex-start;gap:1px}
+  .app-shell:not(.rotate-on) .brand span{display:block;font-size:10px}
+  .app-shell:not(.rotate-on) #saveState{margin-inline:4px}
+  .app-shell:not(.rotate-on) .topbar button{flex:1 1 0;padding:8px 7px;font-size:12px}
+  /* Footer status wraps fully in upright instead of truncating with …;
+     the legend sits above the taller footer. Framing measures both tops. */
+  .app-shell:not(.rotate-on) footer{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}
+  .app-shell:not(.rotate-on) .legend{bottom:64px}
+}
+@media (orientation:landscape){
+  #rotateBtn{display:none}
 }
 #rotateBtn{background:#155b58;border-color:#258b83;font-weight:600;min-height:38px}
 
