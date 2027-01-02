@@ -78,9 +78,32 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 // In portrait the shell is rotated 90deg in software; swap pointer axes so
 // dragging/pinching follow the landscape view the user actually sees.
 const portraitQuery=window.matchMedia('(orientation: portrait)');
+// Manual rotate button: works inside the app even with iPhone rotation lock
+// on, so the user never needs Control Center. In portrait the shell is
+// software-rotated by default; the button toggles back to upright and again.
+// In true landscape there is no second rotation.
+const rotateBtn=$('rotateBtn');
+const isSoftwareRotated=()=>portraitQuery.matches&&!appShell.classList.contains('rotate-off');
+function syncRotateBtn(){
+  const rotated=isSoftwareRotated();
+  rotateBtn.textContent=rotated?'↻ חזרה לתצוגה רגילה':'↻ סיבוב לרוחב';
+  rotateBtn.setAttribute('aria-label',rotated?'חזרה לתצוגה רגילה':'סיבוב הממשק לרוחב');
+  rotateBtn.setAttribute('aria-pressed',String(rotated));
+}
+rotateBtn.addEventListener('click',()=>{
+  appShell.classList.toggle('rotate-off');
+  syncRotateBtn();
+  scheduleResize();
+  // Reframe after the shell settles so the whole lot stays inside the
+  // visible band above the status rows in both orientations.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>frameTerrain()));
+  setTimeout(()=>frameTerrain(),260);
+});
+portraitQuery.addEventListener?.('change',syncRotateBtn);
+syncRotateBtn();
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel']){
   renderer.domElement.addEventListener(type,e=>{
-    if(!portraitQuery.matches)return;
+    if(!isSoftwareRotated())return;
     const x=e.clientX,y=e.clientY;
     Object.defineProperty(e,'clientX',{value:y});
     Object.defineProperty(e,'clientY',{value:x});
@@ -263,7 +286,7 @@ function zoneStats(c,r){const lastI=S.nx-1,lastJ=S.nz-1;let i0=Math.max(0,Math.m
 function metrics(){if(!S.selected){$('zoneName').textContent='לא נבחר אזור';$('zoneArea').textContent=$('zoneAvg').textContent=$('zoneRange').textContent='—';return}const[c,r]=S.selected.split('-').map(Number),m=zoneStats(c,r);$('zoneName').textContent='אזור '+(c+1)+'-'+(r+1);$('zoneArea').textContent=Math.round(m.area).toLocaleString('he-IL')+' מ״ר';$('zoneAvg').textContent=m.avg.toFixed(2)+' מ׳';$('zoneRange').textContent=m.min.toFixed(1)+'–'+m.max.toFixed(1)+' מ׳'}
 function hit(e){
   const b=renderer.domElement.getBoundingClientRect();
-  if(portraitQuery.matches){
+  if(isSoftwareRotated()){
     // clientX/clientY were axis-swapped: clientX runs along the landscape
     // width (screen height), clientY along the landscape height (screen width).
     pointer.x=e.clientX/b.height*2-1;

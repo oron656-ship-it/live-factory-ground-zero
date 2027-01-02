@@ -13,8 +13,14 @@ input,textarea,select{user-select:text;-webkit-user-select:text;-webkit-touch-ca
    so rotation lock / Control Center are never needed. Scoped to portrait only —
    a true landscape viewport is never rotated a second time. */
 @media (orientation:portrait){
-  .app-shell{width:100dvh;height:100dvw;left:100dvw;transform:rotate(90deg)}
+  .app-shell:not(.rotate-off){width:100dvh;height:100dvw;left:100dvw;transform:rotate(90deg)}
+  /* Upright portrait (manual rotate off): keep every top-bar control inside
+     the narrow screen without overlapping the ready label. */
+  .app-shell.rotate-off .brand span{display:none}
+  .app-shell.rotate-off .topbar{gap:6px;padding:0 6px}
+  .app-shell.rotate-off .topbar button{padding:8px 7px;font-size:12px}
 }
+#rotateBtn{background:#155b58;border-color:#258b83;font-weight:600;min-height:38px}
 
 .topbar{flex:0 0 auto;height:52px;padding:0 10px;display:flex;align-items:center;gap:8px;background:#111923;border-bottom:1px solid #273342;position:relative;z-index:30;min-width:0}
 .topbar .brand{flex:1 1 auto;min-width:0;display:flex;gap:10px;align-items:baseline;overflow:hidden}
