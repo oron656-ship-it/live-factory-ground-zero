@@ -175,6 +175,7 @@ function resize(){
   const h=Math.round(el.clientHeight);
   if(!w||!h)return;
   camera.aspect=w/h;
+  if(viewShiftFraction)camera.setViewOffset(w,h,0,viewShiftFraction*h,w,h);
   camera.updateProjectionMatrix();
   if(disposed||webglContextLost)return;
   renderer.setSize(w,h,false);
@@ -211,6 +212,7 @@ if(window.matchMedia){
 scheduleResize();
 buildTerrain();
 let framedOnce=false;
+let viewShiftFraction=0;
 function frameTerrain(){
   const el=$('scene');
   const w=el.clientWidth,h=el.clientHeight;
@@ -220,6 +222,17 @@ function frameTerrain(){
   const dir=new THREE.Vector3(.12,.85,1).normalize();
   const corners=[];
   for(const x of[-S.w/2,S.w/2])for(const z of[-S.d/2,S.d/2])for(const y of[0,10])corners.push(new THREE.Vector3(x,y,z));
+  // The status rows (legend + footer) overlay the bottom of the viewport, so
+  // the lot must fit in the visible band above them, not the full canvas.
+  // offsetTop is layout space, so it stays correct in the rotated portrait shell.
+  const overlayTops=[document.querySelector('.legend'),document.querySelector('footer')]
+    .filter(Boolean).map(n=>n.offsetTop).filter(t=>t>0&&t<h);
+  const bottomInset=overlayTops.length?h-Math.min(...overlayTops)+8:8;
+  const yLow=-1+2*bottomInset/h;
+  const yHigh=.97;
+  // Shift the image up so the lot is centred in the visible band.
+  viewShiftFraction=((yLow+yHigh)/2)/2;
+  camera.setViewOffset(w,h,0,viewShiftFraction*h,w,h);
   const extentAt=d=>{
     camera.position.copy(target).addScaledVector(dir,d);
     camera.lookAt(target);
@@ -228,15 +241,17 @@ function frameTerrain(){
     let extent=0;
     for(const c of corners){
       const v=c.clone().project(camera);
-      extent=Math.max(extent,Math.abs(v.x),Math.abs(v.y));
+      // Normalise into the visible band: 1 means exactly at its edge.
+      const ny=(v.y-(yLow+yHigh)/2)/((yHigh-yLow)/2);
+      extent=Math.max(extent,Math.abs(v.x)/.97,Math.abs(ny));
     }
     return extent;
   };
-  // Binary search: whole lot inside the screen, as large as possible, no crop.
+  // Binary search: whole lot inside the visible band, as large as possible.
   let lo=50,hi=Math.max(S.w,S.d)*6;
   for(let iter=0;iter<24;iter++){
     const mid=(lo+hi)/2;
-    if(extentAt(mid)>.97)lo=mid;else hi=mid;
+    if(extentAt(mid)>1)lo=mid;else hi=mid;
   }
   const dist=hi;
   camera.position.copy(target).addScaledVector(dir,dist);
@@ -329,10 +344,10 @@ async function showInstalledBuild(){
     const response=await fetch(UPDATE_BUILD_INFO_URL,{cache:'no-store'});
     if(!response.ok)throw new Error('Build info unavailable');
     const info=await response.json();
-    label.textContent='GROUND ZERO · 0.5.1 · פעיל '+ACTIVE_BUILD+' · בשרת '+info.build;
+    label.textContent='GROUND ZERO · 0.5.2 · פעיל '+ACTIVE_BUILD+' · בשרת '+info.build;
     const status=$('updateStatus');
     if(status&&String(info.build)===ACTIVE_BUILD&&/ממתינה|בודק/.test(status.textContent))status.textContent='בדיקת עדכונים: השרת והאפליקציה באותה גרסה.';
-  }catch{label.textContent='GROUND ZERO · 0.5.1 · פעיל '+ACTIVE_BUILD+' · פרטי שרת לא זמינים'}
+  }catch{label.textContent='GROUND ZERO · 0.5.2 · פעיל '+ACTIVE_BUILD+' · פרטי שרת לא זמינים'}
 }
 showInstalledBuild();
 setTimeout(()=>{
