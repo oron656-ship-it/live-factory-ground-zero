@@ -2,15 +2,16 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f14"><meta name="lf-build-id" content="__BUILD_VERSION__"><title>LIVE-FACTORY · Ground Zero 0.5.0</title>
+<meta name="theme-color" content="#0b0f14"><meta name="lf-build-id" content="__BUILD_VERSION__"><title>LIVE-FACTORY · Ground Zero 0.5.1</title>
 </head>
 <body>
 <div id="appShell" class="app-shell">
-<header class="topbar"><div><strong>LIVE-FACTORY</strong><span id="versionLabel">GROUND ZERO · 0.5.0 · טוען פרטי גרסה…</span></div><span id="saveState">מוכן</span><button id="rotateBtn" class="rotate-btn" type="button" aria-label="סיבוב הממשק לרוחב">↻ סיבוב לרוחב</button></header>
+<header class="topbar"><div class="brand"><strong>LIVE-FACTORY</strong><span id="versionLabel">GROUND ZERO · 0.5.1 · טוען פרטי גרסה…</span></div><span id="saveState">מוכן</span><button id="centerBtn" type="button" aria-label="מרכוז המגרש במסך">⟳ מרכוז</button><button id="panelToggle" type="button" aria-expanded="false" aria-controls="controlPanel">☰ תפריט</button></header>
 <div id="updateNotice" class="update-notice" role="status" hidden><div><strong>עדכון חדש זמין</strong><span id="updateDetails">העדכון יותקן אוטומטית כשהאפליקציה תהיה במצב בטוח.</span></div></div>
 <main class="layout">
-<aside class="panel">
-<h1>תכנון שטח המפעל</h1><p class="muted">סביבת בדיקה ראשונית לתכנון טופוגרפי</p>
+<div id="panelBackdrop" class="panel-backdrop" hidden></div>
+<aside class="panel" id="controlPanel" aria-label="תפריט תכנון שטח המפעל">
+<div class="panel-head"><h1>תכנון שטח המפעל</h1><button id="panelClose" type="button" aria-label="סגירת התפריט">✕</button></div><p class="muted">סביבת בדיקה ראשונית לתכנון טופוגרפי</p>
 <section class="group"><h2>ניווט ועריכה</h2><button id="editToggle" class="primary">הפעלת עריכת קרקע: כבוי</button><div class="buttonGrid"><button data-tool="raise">הגבהה</button><button data-tool="lower">הנמכה</button><button data-tool="flatten">יישור</button><button data-tool="smooth">החלקה</button></div>
 <label>רדיוס מברשת <output id="radiusOut">18</output> מ׳<input id="radius" type="range" min="5" max="50" value="18"></label><label>עוצמה <output id="strengthOut">0.8</output><input id="strength" type="range" min=".1" max="2" step=".1" value=".8"></label></section>
 <section class="group"><h2>מידות המגרש</h2><label>רוחב (מ׳)<input id="plotWidth" type="number" min="100" max="2000" value="600"></label><label>עומק (מ׳)<input id="plotDepth" type="number" min="100" max="2000" value="400"></label><label>חלוקה לרוחב<input id="cols" type="number" min="1" max="30" value="6"></label><label>חלוקה לעומק<input id="rows" type="number" min="1" max="30" value="4"></label><button id="applyPlot">עדכון מגרש ורשת</button></section>
@@ -19,7 +20,7 @@
 <section class="group"><h2>צוות הנדסי ויומן החלטות</h2><p class="muted">הצוות מציע ומתריע בלבד. רק המשתמש מאשר החלטות.</p><select id="domain"><option>תכנון אזרחי וגיאוטכני</option><option>ניקוז וניהול נגר</option><option>מים וביוב</option><option>חשמל ותקשורת</option><option>תשתיות תהליך</option><option>תיאום תכנון</option></select><input id="proposalTitle" placeholder="כותרת הצעה"><textarea id="proposalText" rows="3" placeholder="תיאור ההצעה והסיכונים"></textarea><button id="addProposal">הוספת הצעה לבדיקה</button><div id="proposals"></div><h3>יומן החלטות</h3><ol id="decisionLog"></ol></section>
 </aside>
 <section class="viewport"><div class="viewportHint">גרור לסיבוב · גלגלת/צביטה להתקרבות · בחר אזור ברשת</div><div id="scene"></div><div class="legend"><span>קרקע טופוגרפית להדגמה בלבד</span><span id="modeLabel">מצב ניווט</span></div></section>
-</main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה. <span id="updateStatus" aria-live="polite">בדיקת עדכונים: ממתינה</span></footer>
+</main><footer>נתוני גובה סינתטיים להדגמה בלבד — לא למדידה, תכנון לביצוע או עבודות בנייה. <span id="updateStatus" aria-live="polite">בדיקת עדכונים: בודק…</span></footer>
 </div>
 
 <script>
@@ -29,9 +30,9 @@
   let moduleLoadState='ממתין להתחלת טעינת קובץ האפליקציה';
   const updateNotice=document.getElementById('updateNotice');
   const updateDetails=document.getElementById('updateDetails');
-  const applyUpdateButton=null;
+  const applyUpdateButton=null; // Silent updates: no routine update button or notice.
   let lastUserActivity=Date.now(),autoUpdateTimer=0,autoActivationStarted=false,updateActivationInProgress=false;
-  const SAFE_IDLE_MS=30000;
+  const SAFE_IDLE_MS=3000;
   function markUserActivity(){lastUserActivity=Date.now();scheduleAutoUpdateCheck(SAFE_IDLE_MS);}
   function scheduleAutoUpdateCheck(delay=1000){if(autoUpdateTimer)clearTimeout(autoUpdateTimer);autoUpdateTimer=setTimeout(()=>{autoUpdateTimer=0;maybeAutoActivateUpdate();},delay);}
   ['pointerdown','pointerup','click','keydown','input','change','touchstart'].forEach(type=>document.addEventListener(type,markUserActivity,{capture:true,passive:true}));
@@ -45,6 +46,8 @@
   let publishedMetadataDiagnostic='טרם התקבלה תשובה מ-build-info.json';
   const updateStatusNode=document.getElementById('updateStatus');
   function setUpdateStatus(message){if(updateStatusNode)updateStatusNode.textContent='בדיקת עדכונים: '+message;}
+  setUpdateStatus('בודק…');
+  let sameBuildConfirmed=false;
 
   function makeRecoveryPanel(){
     if(panel)return;
@@ -93,33 +96,36 @@
   },true);
   function showWaitingUpdate(){
     if(!registration||!registration.waiting)return;
-    updateDetails.textContent='הגרסה החדשה מוכנה. היא תותקן אוטומטית לאחר 30 שניות ללא פעילות, כשהאפליקציה פתוחה ואין פעולה בתהליך.';
-    updateNotice.hidden=false;
-    scheduleAutoUpdateCheck();
-    if(recoveryButton&&!ready){recoveryButton.disabled=false;recoveryButton.textContent='התקנת גרסה שנבדקה';}
+    // Silent update: no notice, no button. Save+verify, then activate as
+    // soon as no edit/drag/import is in progress.
+    updateNotice.hidden=true;
+    setUpdateStatus('עדכון מוכן; שומר ומעדכן…');
+    scheduleAutoUpdateCheck(500);
   }
   function activateWaitingUpdate(automatic=false){
     if(!registration||!registration.waiting||updateActivationInProgress)return false;
     if(automatic&&(document.visibilityState!=='visible'||!ready||window.__LF_UPDATE_BUSY__===true||Date.now()-lastUserActivity<SAFE_IDLE_MS))return false;
     const saveBeforeUpdate=window.__LF_SAVE_BEFORE_UPDATE__;
     if(typeof saveBeforeUpdate!=='function'){
-      if(automatic){setUpdateStatus('העדכון ממתין: לא נמצאה פונקציית שמירה מאומתת.');scheduleAutoUpdateCheck(5000);return false;}
+      setUpdateStatus('לא ניתן לאמת שמירה; העדכון לא הופעל.');updateDetails.textContent='לא ניתן היה לאמת שהעבודה נשמרה, לכן העדכון לא הופעל. העבודה שלך לא שונתה.';updateNotice.hidden=false;scheduleAutoUpdateCheck(10000);return false;
       if(ready){alert('לא ניתן לאמת את השמירה. העדכון לא הופעל.');return false;}
     }else if(!saveBeforeUpdate()){
-      if(automatic){setUpdateStatus('השמירה לא הצליחה; העדכון ממתין וינסה שוב.');scheduleAutoUpdateCheck(5000);return false;}
+      setUpdateStatus('השמירה לא הצליחה; העדכון לא הופעל וינסה שוב.');updateDetails.textContent='השמירה לא הצליחה, לכן העדכון לא הופעל. העבודה שלך לא שונתה.';updateNotice.hidden=false;scheduleAutoUpdateCheck(10000);return false;
       alert('השמירה לא הושלמה. העדכון לא הופעל כדי להגן על העבודה שלך.');return false;
     }
     try{sessionStorage.setItem('lf-update-activation-pending','1');}
-    catch{if(automatic){setUpdateStatus('האחסון הזמני אינו זמין; העדכון ממתין.');scheduleAutoUpdateCheck(5000);return false;}alert('לא ניתן להפעיל עדכון בבטחה כי האחסון הזמני אינו זמין. העדכון לא הופעל.');return false;}
+    catch{setUpdateStatus('האחסון הזמני אינו זמין; העדכון לא הופעל.');updateDetails.textContent='לא ניתן להפעיל עדכון בבטחה כי האחסון הזמני אינו זמין. העבודה שלך לא שונתה.';updateNotice.hidden=false;scheduleAutoUpdateCheck(10000);return false;}
     updateActivationInProgress=true;
     if(recoveryButton){recoveryButton.disabled=true;recoveryButton.textContent='מפעיל גרסה שנבדקה…';}
     setUpdateStatus('השמירה אומתה; מפעיל את הגרסה החדשה…');
     registration.waiting.postMessage({type:'SKIP_WAITING'});
+    setTimeout(function(){if(!reloadStarted){reloadStarted=true;location.reload();}},4000);
     return true;
   }
   function maybeAutoActivateUpdate(){
     if(autoActivationStarted||updateActivationInProgress||!registration||!registration.waiting)return;
     if(document.visibilityState!=='visible')return;
+    if(window.__LF_UPDATE_BUSY__===true&&typeof window.__LF_CLEAR_STALE_UPDATE_BUSY__==='function')window.__LF_CLEAR_STALE_UPDATE_BUSY__();
     if(!ready||window.__LF_UPDATE_BUSY__===true){scheduleAutoUpdateCheck(1000);return;}
     const idleFor=Date.now()-lastUserActivity;
     if(idleFor<SAFE_IDLE_MS){scheduleAutoUpdateCheck(SAFE_IDLE_MS-idleFor);return;}
@@ -157,11 +163,12 @@
     if(publishedBuildDetected){
       const installDetail=serviceWorkerInstallError?' פרטי כשל: '+serviceWorkerInstallError:' מצב ההתקנה: '+serviceWorkerInstallState+'.';
       updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). זוהתה בשעה '+publishedBuildDetectedAt+'. '+publishedMetadataDiagnostic+' '+installDetail+' ממשיך לבדוק אוטומטית.';
-      updateNotice.hidden=false;
-      scheduleAutoUpdateCheck();
+      updateNotice.hidden=true;
+      scheduleAutoUpdateCheck(500);
       return;
     }
     updateNotice.hidden=true;
+    if(sameBuildConfirmed)setUpdateStatus('השרת והאפליקציה באותה גרסה.');
     if(autoUpdateTimer){clearTimeout(autoUpdateTimer);autoUpdateTimer=0;}
   }
   function requestRollback(reason,requireApprovedUpdate){
@@ -294,15 +301,17 @@
       const publishedInfo=metadataResult;
       if(publishedInfo?.buildId&&APP_BUILD_ID){
         if(publishedInfo.buildId!==APP_BUILD_ID){
+          sameBuildConfirmed=false;
           if(!publishedBuildDetected)publishedBuildDetectedAt=new Date().toLocaleTimeString('he-IL');
           publishedBuildDetected=true;
           publishedBuildNumber=publishedInfo.build||publishedInfo.buildId;
           setUpdateStatus('נמצא Build חדש '+publishedBuildNumber+'; ממתין להכנת Service Worker.');
           updateDetails.textContent='זוהתה גרסה חדשה בשרת (Build '+publishedBuildNumber+'). מזהה השרת: '+publishedInfo.buildId+'. מזהה האפליקציה הפעילה: '+APP_BUILD_ID+'. '+publishedMetadataDiagnostic+' העדכון בבדיקה ובהכנה; כפתור האישור יופעל כשהגרסה תהיה מוכנה.';
-          updateNotice.hidden=false;
-          scheduleAutoUpdateCheck();
+          updateNotice.hidden=true;
+          scheduleAutoUpdateCheck(500);
         }else{
           publishedBuildDetected=false;
+          sameBuildConfirmed=true;
           setUpdateStatus('השרת והאפליקציה באותה גרסה ('+publishedInfo.buildId+').');
           publishedBuildNumber=null;
           publishedBuildDetectedAt='';
@@ -373,6 +382,8 @@
     });
   }
   window.addEventListener('lf-app-ready',function(){ready=true;scheduleAutoUpdateCheck();});
+  setInterval(function(){if(document.visibilityState==='visible')checkForAvailableUpdate();},30000);
+  document.addEventListener('online',function(){checkForAvailableUpdate();});
   startUpdateManager();
   setTimeout(function(){
     if(ready||window.__LF_APP_READY__)return;

@@ -27,7 +27,7 @@ async function rollbackTarget(){
   }catch{return null}
 }
 async function validateAndCacheBuild(cache){
-  const shellResponse=await fetch(APP_BASE,{cache:'reload'});
+  const shellResponse=await fetch(APP_BASE+'?lf_build='+encodeURIComponent(BUILD_ID),{cache:'no-store'});
   if(!shellResponse.ok)throw new Error('Application shell failed validation');
   const html=await shellResponse.clone().text();
   if(!/type=["']module["']/.test(html)||!/(?:\.js|\.css)/.test(html))throw new Error('Built HTML does not reference production assets');
